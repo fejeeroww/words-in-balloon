@@ -1,0 +1,2925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Words in Balloons</title>
+
+  <!-- Immediate Head-Level Navigation (Zero External Dependencies) -->
+  <script>
+    (function () {
+      var lastNavTime = 0;
+
+      function setVis(id, visible, displayVal) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        if (visible) {
+          el.classList.remove("hidden");
+          el.style.display = displayVal || "flex";
+        } else {
+          el.classList.add("hidden");
+          el.style.display = "none";
+        }
+      }
+
+      window.openCategoryMenu = function (e) {
+        if (e) {
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          if (typeof e.stopPropagation === "function") e.stopPropagation();
+        }
+        var now = Date.now();
+        if (now - lastNavTime < 160) return;
+        lastNavTime = now;
+
+        setVis("introScreen", false);
+        setVis("numbersSubmenuScreen", false);
+        setVis("gameplayScreen", false);
+        setVis("globalTopHud", true, "block");
+        setVis("categoryMenuScreen", true, "flex");
+
+        setVis("menuBackBtn", false);
+        setVis("numbersBackBtn", false);
+        var badge = document.getElementById("activeCategoryBadge");
+        if (badge) badge.textContent = "Menu";
+
+        try {
+          if (typeof window.__appOnOpenCategoryMenu === "function") {
+            window.__appOnOpenCategoryMenu();
+          }
+        } catch (err) {
+          console.warn(err);
+        }
+      };
+
+      window.startGame = window.openCategoryMenu;
+
+      document.addEventListener("DOMContentLoaded", function () {
+        var startBtn = document.getElementById("startGameBtn");
+        var introScreen = document.getElementById("introScreen");
+        if (startBtn) {
+          startBtn.addEventListener("click", window.openCategoryMenu, { passive: false });
+          startBtn.addEventListener("touchend", window.openCategoryMenu, { passive: false });
+        }
+        if (introScreen) {
+          introScreen.addEventListener("click", window.openCategoryMenu, { passive: false });
+        }
+      });
+    })();
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: #FFFFFF;
+      color: #0F172A;
+      --hud-safe-top: 72px;
+    }
+
+    .hidden {
+      display: none !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    /* Full-Viewport Canvas Behind Interactive HUD Controls */
+    #fxAndGameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      z-index: 100;
+      pointer-events: none;
+    }
+
+    /* Global Top HUD Bar */
+    .top-hud-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 99999;
+      pointer-events: auto;
+      touch-action: manipulation;
+      padding: 10px 12px 6px 12px;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .frosted-bar {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      border-radius: 9999px;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .pill-btn {
+      border-radius: 9999px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 7px 13px;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      color: #0F172A;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+      transition: transform 0.12s ease;
+      touch-action: manipulation;
+      white-space: nowrap;
+    }
+
+    .pill-btn:active {
+      transform: scale(0.94);
+    }
+
+    .pill-btn-primary {
+      background: linear-gradient(180deg, #0EA5E9 0%, #0284C7 100%);
+      color: #FFFFFF;
+      border-color: #0284C7;
+    }
+
+    .pill-btn-emerald {
+      background: linear-gradient(180deg, #10B981 0%, #059669 100%);
+      color: #FFFFFF;
+      border-color: #059669;
+    }
+
+    .pill-btn-sound {
+      background: linear-gradient(180deg, #FFFBEB 0%, #FEF3C7 100%);
+      color: #92400E;
+      border-color: #FCD34D;
+    }
+
+    .topic-badge {
+      background: #E0F2FE;
+      color: #0369A1;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Screen 1: Pure White Home / Intro Screen */
+    .intro-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      background-color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      cursor: pointer;
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+
+    .intro-card {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    @keyframes clusterFloat {
+      0%, 100% { transform: translateY(0px) rotate(-0.8deg); }
+      50% { transform: translateY(-7px) rotate(0.8deg); }
+    }
+
+    .intro-cluster {
+      width: 100%;
+      max-width: 330px;
+      margin-bottom: -10px;
+      animation: clusterFloat 3.4s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    .intro-banner {
+      background: linear-gradient(180deg, #18BD43 0%, #14A83B 100%);
+      border-radius: 14px;
+      padding: 13px 26px;
+      box-shadow: 0 10px 24px rgba(20, 168, 59, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      pointer-events: none;
+    }
+
+    .intro-title {
+      margin: 0;
+      font-size: 29px;
+      font-weight: 800;
+      color: #FFFFFF;
+      letter-spacing: 0.01em;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.16);
+    }
+
+    .intro-subtitle {
+      margin: 14px 0 0 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: #334155;
+      pointer-events: none;
+    }
+
+    @keyframes playPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 10px 26px rgba(2, 132, 199, 0.30); }
+      50% { transform: scale(1.04); box-shadow: 0 14px 32px rgba(2, 132, 199, 0.42); }
+    }
+
+    .intro-play-btn {
+      margin-top: 26px;
+      padding: 15px 38px;
+      font-size: 20px;
+      font-weight: 800;
+      color: #FFFFFF;
+      background: linear-gradient(180deg, #38BDF8 0%, #0284C7 100%);
+      border: none;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      animation: playPulse 2.3s ease-in-out infinite;
+      touch-action: manipulation;
+    }
+
+    /* Screens 2 & 3: Category & Numbers Submenu Layers */
+    .menu-screen-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      display: flex;
+      flex-direction: column;
+      background-color: #F8FAFC;
+      padding-top: var(--hud-safe-top);
+      pointer-events: auto;
+    }
+
+    .menu-scroll-area {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 8px 10px 64px 10px;
+      width: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    .category-grid-4col {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px 6px;
+    }
+
+    @media (min-width: 640px) {
+      .category-grid-4col {
+        gap: 18px 16px;
+      }
+    }
+
+    .numbers-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px 16px;
+      max-width: 580px;
+      margin: 12px auto 0 auto;
+      padding: 0 8px;
+    }
+
+    @media (min-width: 640px) {
+      .numbers-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @keyframes balloonNod {
+      0%, 100% { transform: rotate(-3.5deg) translateX(-2px); }
+      50% { transform: rotate(3.5deg) translateX(2px); }
+    }
+
+    .cat-balloon-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      animation: balloonNod 2.8s ease-in-out infinite;
+      transition: transform 0.14s ease, opacity 0.16s ease;
+      touch-action: manipulation;
+    }
+
+    .cat-balloon-card:active {
+      transform: scale(0.92);
+    }
+
+    .cat-balloon-card.is-squishing {
+      animation: none !important;
+      transform: scale(1.26, 0.84) !important;
+    }
+
+    .cat-balloon-card.is-popped {
+      animation: none !important;
+      transform: scale(1.38) !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    .balloon-svg-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 126px;
+      margin: 0 auto;
+      pointer-events: none;
+    }
+
+    .numbers-grid .balloon-svg-wrap {
+      max-width: 152px;
+    }
+
+    .cat-balloon-label {
+      position: absolute;
+      top: 43%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 78%;
+      text-align: center;
+      font-weight: 800;
+      color: #FFFFFF;
+      line-height: 1.1;
+      text-shadow: 0 1px 3px rgba(15, 23, 42, 0.45);
+      pointer-events: none;
+      word-break: break-word;
+    }
+
+    /* Screen 4: Interactive Gameplay HUD */
+    .gameplay-screen-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 220;
+      display: flex;
+      flex-direction: column;
+      background: transparent;
+      padding-top: var(--hud-safe-top);
+      pointer-events: none;
+    }
+
+    #gameplayHudPanel {
+      position: relative;
+      z-index: 9000;
+      width: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 4px 12px;
+      pointer-events: none;
+    }
+
+    .hud-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .slots-pill-bar {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+      border-radius: 9999px;
+      padding: 6px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .filter-group {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid #E2E8F0;
+      border-radius: 9999px;
+      padding: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .filter-group .pill-btn {
+      padding: 5px 10px;
+      font-size: 12px;
+      box-shadow: none;
+    }
+
+    .word-slot-revealed {
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 800;
+      background: #10B981;
+      color: #FFFFFF;
+    }
+
+    .word-slot-hidden {
+      padding: 4px 12px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 700;
+      background: #F1F5F9;
+      color: #94A3B8;
+      border: 1px dashed #CBD5E1;
+    }
+
+    /* Floating Word Reveal Badge */
+    @keyframes popWordReveal {
+      0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); }
+      20% { opacity: 1; transform: translate(-50%, -58%) scale(1.16); }
+      75% { opacity: 1; transform: translate(-50%, -74%) scale(1.04); }
+      100% { opacity: 0; transform: translate(-50%, -95%) scale(0.95); }
+    }
+
+    .floating-word-reveal {
+      position: fixed;
+      z-index: 600;
+      pointer-events: none;
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      line-height: 1;
+      text-align: center;
+      text-shadow: 0 3px 0 rgba(255, 255, 255, 0.98), 0 8px 22px rgba(15, 23, 42, 0.22);
+      animation: popWordReveal 1.15s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+    }
+
+    /* Sound Wave Animation */
+    @keyframes soundWavePulse {
+      0%, 100% { transform: scaleY(0.42); }
+      50% { transform: scaleY(1.32); }
+    }
+
+    .wave-bars {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      color: #D97706;
+    }
+
+    .wave-bar {
+      display: inline-block;
+      width: 2.5px;
+      height: 11px;
+      border-radius: 9999px;
+      background-color: currentColor;
+    }
+
+    .is-speaking .wave-1 { animation: soundWavePulse 0.34s ease-in-out infinite; }
+    .is-speaking .wave-2 { animation: soundWavePulse 0.34s ease-in-out 0.11s infinite; }
+    .is-speaking .wave-3 { animation: soundWavePulse 0.34s ease-in-out 0.22s infinite; }
+
+    /* Parent Admin Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100000;
+      background: rgba(15, 23, 42, 0.48);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .modal-card {
+      background: #FFFFFF;
+      border-radius: 24px;
+      width: 100%;
+      max-width: 500px;
+      max-height: 88vh;
+      overflow-y: auto;
+      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.22);
+      border: 1px solid #E2E8F0;
+      padding: 20px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #F1F5F9;
+    }
+
+    .admin-box {
+      margin-top: 14px;
+      border-radius: 18px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      padding: 14px;
+    }
+
+    .admin-box-sky {
+      background: #F0F9FF;
+      border-color: #BAE6FD;
+    }
+
+    .admin-input, .admin-select {
+      width: 100%;
+      border-radius: 9999px;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-family: inherit;
+      color: #0F172A;
+      outline: none;
+      margin-top: 8px;
+    }
+
+    .admin-input:focus, .admin-select:focus {
+      border-color: #0284C7;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: #FEF3C7;
+      color: #92400E;
+    }
+
+    .status-pill.active {
+      background: #D1FAE5;
+      color: #065F46;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: #F59E0B;
+    }
+
+    .status-pill.active .status-dot {
+      background: #10B981;
+    }
+  </style>
+</head>
+<body>
+  <!-- Shared Full-Viewport Canvas for Upward-Flying Balloons & Burst Particles -->
+  <canvas id="fxAndGameCanvas"></canvas>
+
+  <!-- Global Top HUD Bar -->
+  <div id="globalTopHud" class="hidden top-hud-bar">
+    <div class="frosted-bar">
+      <div class="hud-group">
+        <button id="menuBackBtn" type="button" onclick="window.backToMenu(event)" class="hidden pill-btn">
+          ← Menu
+        </button>
+        <button id="numbersBackBtn" type="button" onclick="window.openNumbersSubmenu(event)" class="hidden pill-btn">
+          ← Numbers
+        </button>
+        <span id="activeCategoryBadge" class="topic-badge">Menu</span>
+      </div>
+
+      <div class="hud-group">
+        <button id="soundTestBtn" type="button" class="pill-btn pill-btn-sound">
+          <span id="waveBars" class="wave-bars" aria-hidden="true">
+            <span class="wave-bar wave-1"></span>
+            <span class="wave-bar wave-2"></span>
+            <span class="wave-bar wave-3"></span>
+          </span>
+          <span id="soundTestLabel">Sound Test</span>
+        </button>
+        <button type="button" onclick="window.openAdminModal(event)" class="pill-btn">
+          Admin
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 1: Pure White Home / Intro Screen -->
+  <section id="introScreen" class="intro-overlay" onclick="window.openCategoryMenu(event)" aria-label="Words in Balloons Home">
+    <div class="intro-card">
+      <div class="intro-cluster">
+        <svg viewBox="0 0 360 250" width="100%" height="auto" aria-hidden="true">
+          <defs>
+            <radialGradient id="bYellow" cx="34%" cy="30%" r="68%">
+              <stop offset="0%" stop-color="#FEF9C3"/><stop offset="24%" stop-color="#FDE047"/><stop offset="72%" stop-color="#EAB308"/><stop offset="100%" stop-color="#A16207"/>
+            </radialGradient>
+            <radialGradient id="bCyan" cx="34%" cy="30%" r="68%">
+              <stop offset="0%" stop-color="#E0F2FE"/><stop offset="24%" stop-color="#38BDF8"/><stop offset="72%" stop-color="#0284C7"/><stop offset="100%" stop-color="#075985"/>
+            </radialGradient>
+            <radialGradient id="bPurple" cx="34%" cy="30%" r="68%">
+              <stop offset="0%" stop-color="#F3E8FF"/><stop offset="24%" stop-color="#A855F7"/><stop offset="72%" stop-color="#7E22CE"/><stop offset="100%" stop-color="#4C1D95"/>
+            </radialGradient>
+            <radialGradient id="bBlue" cx="34%" cy="30%" r="68%">
+              <stop offset="0%" stop-color="#DBEAFE"/><stop offset="24%" stop-color="#3B82F6"/><stop offset="72%" stop-color="#1D4ED8"/><stop offset="100%" stop-color="#1E3A8A"/>
+            </radialGradient>
+            <radialGradient id="bOrange" cx="34%" cy="30%" r="68%">
+              <stop offset="0%" stop-color="#FFEDD5"/><stop offset="24%" stop-color="#FB923C"/><stop offset="72%" stop-color="#EA580C"/><stop offset="100%" stop-color="#9A3412"/>
+            </radialGradient>
+            <radialGradient id="bGreen" cx="34%" cy="30%" r="68%">
+              <stop offset="0%" stop-color="#ECFCCB"/><stop offset="24%" stop-color="#A3E635"/><stop offset="72%" stop-color="#65A30D"/><stop offset="100%" stop-color="#3F6212"/>
+            </radialGradient>
+            <radialGradient id="bRed" cx="34%" cy="30%" r="68%">
+              <stop offset="0%" stop-color="#FFE4E6"/><stop offset="24%" stop-color="#F43F5E"/><stop offset="72%" stop-color="#E11D48"/><stop offset="100%" stop-color="#9F1239"/>
+            </radialGradient>
+          </defs>
+
+          <g stroke-width="1.6" fill="none" stroke-linecap="round">
+            <path d="M180,104 Q183,165 186,246" stroke="#CA8A04"/>
+            <path d="M126,138 Q134,195 144,246" stroke="#0284C7"/>
+            <path d="M242,136 Q234,195 224,246" stroke="#7E22CE"/>
+            <path d="M74,186 Q95,218 118,246" stroke="#EA580C"/>
+            <path d="M294,182 Q272,216 250,246" stroke="#65A30D"/>
+            <path d="M188,164 Q188,208 190,246" stroke="#1D4ED8"/>
+            <path d="M132,196 Q142,224 152,246" stroke="#7E22CE"/>
+            <path d="M254,190 Q242,222 232,246" stroke="#F97316"/>
+            <path d="M208,206 Q206,230 205,246" stroke="#E11D48"/>
+          </g>
+
+          <g transform="translate(180,62)"><ellipse cx="0" cy="0" rx="34" ry="42" fill="url(#bYellow)"/><polygon points="-4,41 4,41 6,47 -6,47" fill="#A16207"/><ellipse cx="-12" cy="-15" rx="9" ry="5" transform="rotate(-32 -12 -15)" fill="#FFF" opacity="0.75"/></g>
+          <g transform="translate(242,92) rotate(10)"><ellipse cx="0" cy="0" rx="34" ry="42" fill="url(#bPurple)"/><polygon points="-4,41 4,41 6,47 -6,47" fill="#4C1D95"/><ellipse cx="-12" cy="-15" rx="9" ry="5" transform="rotate(-32 -12 -15)" fill="#FFF" opacity="0.68"/></g>
+          <g transform="translate(124,90) rotate(-9)"><ellipse cx="0" cy="0" rx="38" ry="46" fill="url(#bCyan)"/><polygon points="-4,45 4,45 6,51 -6,51" fill="#075985"/><ellipse cx="-14" cy="-16" rx="10" ry="5.5" transform="rotate(-32 -14 -16)" fill="#FFF" opacity="0.78"/></g>
+          <g transform="translate(294,136) rotate(11)"><ellipse cx="0" cy="0" rx="34" ry="44" fill="url(#bGreen)"/><polygon points="-4,43 4,43 6,49 -6,49" fill="#3F6212"/><ellipse cx="-12" cy="-15" rx="9" ry="5" transform="rotate(-32 -12 -15)" fill="#FFF" opacity="0.72"/></g>
+          <g transform="translate(74,142) rotate(-13)"><ellipse cx="0" cy="0" rx="34" ry="44" fill="url(#bOrange)"/><polygon points="-4,43 4,43 6,49 -6,49" fill="#9A3412"/><ellipse cx="-12" cy="-15" rx="9" ry="5" transform="rotate(-32 -12 -15)" fill="#FFF" opacity="0.70"/></g>
+          <g transform="translate(188,118)"><ellipse cx="0" cy="0" rx="38" ry="46" fill="url(#bBlue)"/><polygon points="-4,45 4,45 6,51 -6,51" fill="#1E3A8A"/><ellipse cx="-13" cy="-16" rx="10" ry="5.5" transform="rotate(-32 -13 -16)" fill="#FFF" opacity="0.72"/></g>
+          <g transform="translate(254,142) rotate(8)"><ellipse cx="0" cy="0" rx="36" ry="46" fill="url(#bOrange)"/><polygon points="-4,45 4,45 6,51 -6,51" fill="#9A3412"/><ellipse cx="-13" cy="-16" rx="9.5" ry="5" transform="rotate(-32 -13 -16)" fill="#FFF" opacity="0.75"/></g>
+          <g transform="translate(132,148) rotate(-7)"><ellipse cx="0" cy="0" rx="40" ry="48" fill="url(#bPurple)"/><polygon points="-4,47 4,47 6,53 -6,53" fill="#4C1D95"/><ellipse cx="-14" cy="-17" rx="10.5" ry="5.5" transform="rotate(-32 -14 -17)" fill="#FFF" opacity="0.75"/></g>
+          <g transform="translate(208,156) rotate(4)"><ellipse cx="0" cy="0" rx="39" ry="48" fill="url(#bRed)"/><polygon points="-4,47 4,47 6,53 -6,53" fill="#9F1239"/><ellipse cx="-14" cy="-17" rx="10.5" ry="5.5" transform="rotate(-32 -14 -17)" fill="#FFF" opacity="0.78"/></g>
+        </svg>
+      </div>
+
+      <div class="intro-banner">
+        <h1 class="intro-title">Words in Balloons</h1>
+      </div>
+
+      <p class="intro-subtitle">Toddlers’ speech building app</p>
+
+      <button id="startGameBtn" type="button" onclick="window.openCategoryMenu(event)" ontouchend="window.openCategoryMenu(event)" class="intro-play-btn">
+        <span>Tap to Play</span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M8 5v14l11-7z"/>
+        </svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- SCREEN 2: 4-Column Category Menu -->
+  <section id="categoryMenuScreen" class="hidden menu-screen-layer" aria-label="Categories Menu">
+    <div class="menu-scroll-area">
+      <div id="categoryBalloonGrid" class="category-grid-4col"></div>
+    </div>
+  </section>
+
+  <!-- SCREEN 3: Numbers Submenu -->
+  <section id="numbersSubmenuScreen" class="hidden menu-screen-layer" aria-label="Numbers Submenu">
+    <div class="menu-scroll-area">
+      <div id="numbersSubcategoryGrid" class="numbers-grid"></div>
+    </div>
+  </section>
+
+  <!-- SCREEN 4: Interactive Gameplay Screen -->
+  <section id="gameplayScreen" class="hidden gameplay-screen-layer" aria-label="Interactive Balloon Stage">
+    <div id="gameplayHudPanel">
+      <!-- Sentence Mode Strip -->
+      <div id="sentenceControlsWrap" class="hud-stack">
+        <div id="sentenceSlotsBar" class="slots-pill-bar"></div>
+        <div class="filter-row">
+          <div class="filter-group">
+            <button type="button" data-word-filter="all" class="word-filter-btn pill-btn pill-btn-primary">All</button>
+            <button type="button" data-word-filter="2" class="word-filter-btn pill-btn">2-Word</button>
+            <button type="button" data-word-filter="3" class="word-filter-btn pill-btn">3-Word</button>
+            <button type="button" data-word-filter="4" class="word-filter-btn pill-btn">4-Word</button>
+          </div>
+          <button id="nextSentenceBtn" type="button" class="pill-btn">Next Sentence ↻</button>
+        </div>
+      </div>
+
+      <!-- Ordered List & Numbers Mode Strip -->
+      <div id="numberControlsWrap" class="hidden hud-stack">
+        <div id="numberProgressBar" class="slots-pill-bar" style="font-size:13px;font-weight:800;"></div>
+        <div class="filter-row">
+          <button id="restartNumberModeBtn" type="button" class="pill-btn">Restart ↻</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PARENT ADMIN MODAL -->
+  <div id="adminModal" class="hidden modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div style="font-size:18px;font-weight:800;color:#0F172A;">Parent Admin</div>
+          <div style="font-size:12px;color:#64748B;">Custom categories, 2–4 word sentences &amp; Leda voice</div>
+        </div>
+        <button type="button" onclick="window.closeAdminModal(event)" class="pill-btn">Close</button>
+      </div>
+
+      <!-- Gemini Leda API Key -->
+      <div class="admin-box admin-box-sky">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span style="font-size:13px;font-weight:800;color:#0F172A;">Gemini “Leda” Voice Key</span>
+          <span id="adminVoiceStatusPill" class="status-pill">
+            <span class="status-dot"></span>
+            <span id="adminVoiceStatusText">Browser Fallback</span>
+          </span>
+        </div>
+        <input id="adminApiKeyInput" type="password" class="admin-input" placeholder="Paste Google AI Studio key (AIza...)" />
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button id="adminSaveKeyBtn" type="button" class="pill-btn pill-btn-primary" style="flex:1;">Save &amp; Test Leda</button>
+          <button id="adminClearKeyBtn" type="button" class="pill-btn">Clear</button>
+        </div>
+        <p id="adminKeyMsg" style="margin:8px 0 0 0;font-size:11.5px;color:#475569;line-height:1.4;">
+          Locked exclusively to <strong>Leda</strong> (Ms. Rachel–style warm melodic cadence) with native Web Audio playback for iOS Safari.
+        </p>
+      </div>
+
+      <!-- Create New Category -->
+      <div class="admin-box">
+        <div style="font-size:13px;font-weight:800;color:#0F172A;">1. Create New Category</div>
+        <input id="newCategoryNameInput" type="text" class="admin-input" placeholder="Category name (e.g. Vehicles)" />
+        <select id="newCategoryColorSelect" class="admin-select">
+          <option value="0">Sky Blue Balloon</option>
+          <option value="1">Crimson Red Balloon</option>
+          <option value="2">Tangerine Orange Balloon</option>
+          <option value="3">Sunny Yellow Balloon</option>
+          <option value="4">Lime Green Balloon</option>
+        </select>
+        <input id="newCategorySentenceInput" type="text" class="admin-input" placeholder="First sentence (2–4 words, e.g. Big red truck)" />
+        <button id="createCategoryBtn" type="button" class="pill-btn pill-btn-primary" style="width:100%;margin-top:10px;">
+          + Add Category to Menu
+        </button>
+      </div>
+
+      <!-- Add 2-4 Word Sentence -->
+      <div class="admin-box">
+        <div style="font-size:13px;font-weight:800;color:#0F172A;">2. Add 2–4 Word Sentence to Category</div>
+        <select id="targetCategorySelect" class="admin-select"></select>
+        <input id="addSentenceInput" type="text" class="admin-input" placeholder="Type 2, 3, or 4 words (e.g. I want more milk)" />
+        <button id="addSentenceBtn" type="button" class="pill-btn pill-btn-emerald" style="width:100%;margin-top:10px;">
+          + Save Sentence
+        </button>
+        <p id="adminActionFeedback" class="hidden" style="margin:8px 0 0 0;font-size:12px;font-weight:800;color:#047857;"></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // =========================================================================
+      // 1. STORAGE KEYS, PALETTES & COMPLETE 26 SPEECH CATEGORIES
+      // =========================================================================
+      const STORAGE_CATEGORIES_KEY = "wib_categories_v1";
+      const STORAGE_API_KEY = "wib_gemini_api_key_v1";
+
+      const BALLOON_PALETTES = [
+        { name: "Sky Blue", shine: "#E0F2FE", bright: "#38BDF8", mid: "#0284C7", shade: "#075985", knot: "#0369A1", string: "#0284C7", revealColor: "#0284C7", textColor: "#FFFFFF", confetti: ["#38BDF8", "#0284C7", "#FDE047", "#F43F5E"] },
+        { name: "Crimson Red", shine: "#FFE4E6", bright: "#FB7185", mid: "#E11D48", shade: "#9F1239", knot: "#BE123C", string: "#E11D48", revealColor: "#E11D48", textColor: "#FFFFFF", confetti: ["#FB7185", "#E11D48", "#FDE047", "#38BDF8"] },
+        { name: "Tangerine Orange", shine: "#FFEDD5", bright: "#FB923C", mid: "#EA580C", shade: "#9A3412", knot: "#C2410C", string: "#EA580C", revealColor: "#EA580C", textColor: "#FFFFFF", confetti: ["#FB923C", "#EA580C", "#A3E635", "#38BDF8"] },
+        { name: "Sunny Yellow", shine: "#FEF9C3", bright: "#FDE047", mid: "#EAB308", shade: "#A16207", knot: "#CA8A04", string: "#CA8A04", revealColor: "#CA8A04", textColor: "#1E293B", confetti: ["#FDE047", "#EAB308", "#38BDF8", "#F43F5E"] },
+        { name: "Lime Green", shine: "#ECFCCB", bright: "#A3E635", mid: "#65A30D", shade: "#3F6212", knot: "#4D7C0F", string: "#65A30D", revealColor: "#4D7C0F", textColor: "#FFFFFF", confetti: ["#A3E635", "#65A30D", "#FDE047", "#38BDF8"] }
+      ];
+
+      const GRID_COLOR_PATTERN = [0, 1, 2, 3, 4, 0, 1, 2, 3, 0, 4, 1, 2, 3, 4, 0, 1, 2, 3, 4];
+
+      const EXACT_COLOR_PALETTES = {
+        Red:    { name: "Red",    shine: "#FFE4E6", bright: "#F43F5E", mid: "#DC2626", shade: "#991B1B", knot: "#B91C1C", string: "#DC2626", revealColor: "#DC2626", textColor: "#FFFFFF", confetti: ["#F43F5E", "#DC2626", "#FDE047"] },
+        Blue:   { name: "Blue",   shine: "#DBEAFE", bright: "#3B82F6", mid: "#1D4ED8", shade: "#1E3A8A", knot: "#1E40AF", string: "#1D4ED8", revealColor: "#1D4ED8", textColor: "#FFFFFF", confetti: ["#60A5FA", "#1D4ED8", "#FDE047"] },
+        Yellow: { name: "Yellow", shine: "#FEF9C3", bright: "#FDE047", mid: "#EAB308", shade: "#A16207", knot: "#CA8A04", string: "#CA8A04", revealColor: "#CA8A04", textColor: "#1E293B", confetti: ["#FDE047", "#EAB308", "#38BDF8"] },
+        Green:  { name: "Green",  shine: "#DCFCE7", bright: "#4ADE80", mid: "#16A34A", shade: "#166534", knot: "#15803D", string: "#16A34A", revealColor: "#16A34A", textColor: "#FFFFFF", confetti: ["#4ADE80", "#16A34A", "#FDE047"] },
+        Orange: { name: "Orange", shine: "#FFEDD5", bright: "#FB923C", mid: "#EA580C", shade: "#9A3412", knot: "#C2410C", string: "#EA580C", revealColor: "#EA580C", textColor: "#FFFFFF", confetti: ["#FB923C", "#EA580C", "#38BDF8"] },
+        Purple: { name: "Purple", shine: "#F3E8FF", bright: "#C084FC", mid: "#7E22CE", shade: "#581C87", knot: "#6B21A8", string: "#7E22CE", revealColor: "#7E22CE", textColor: "#FFFFFF", confetti: ["#C084FC", "#7E22CE", "#FDE047"] },
+        Pink:   { name: "Pink",   shine: "#FCE7F3", bright: "#F472B6", mid: "#DB2777", shade: "#9D174D", knot: "#BE185D", string: "#DB2777", revealColor: "#DB2777", textColor: "#FFFFFF", confetti: ["#F472B6", "#DB2777", "#FDE047"] },
+        Brown:  { name: "Brown",  shine: "#F5E6D8", bright: "#A16207", mid: "#78350F", shade: "#451A03", knot: "#5C280B", string: "#78350F", revealColor: "#78350F", textColor: "#FFFFFF", confetti: ["#D97706", "#78350F", "#FDE047"] },
+        Black:  { name: "Black",  shine: "#94A3B8", bright: "#475569", mid: "#1E293B", shade: "#020617", knot: "#0F172A", string: "#334155", revealColor: "#1E293B", textColor: "#FFFFFF", confetti: ["#64748B", "#1E293B", "#FDE047"] },
+        White:  { name: "White",  shine: "#FFFFFF", bright: "#F8FAFC", mid: "#E2E8F0", shade: "#94A3B8", knot: "#CBD5E1", string: "#94A3B8", revealColor: "#475569", textColor: "#1E293B", confetti: ["#E2E8F0", "#38BDF8", "#F43F5E"] }
+      };
+
+      const DEFAULT_CATEGORIES = [
+        { id: "numbers", name: "Numbers", isNumbersHub: true, sentences: ["One two three"] },
+        { id: "alphabet", name: "Alphabet", sentences: ["A for apple", "B for ball", "C for cat", "Sing the A B C"] },
+        { id: "shapes", name: "Shapes", mode: "ordered-list", listItems: ["Circle", "Square", "Triangle", "Star", "Heart", "Oval", "Rectangle", "Diamond"], sentences: ["Big circle"] },
+        { id: "colors", name: "Colors", mode: "ordered-list", listItems: ["Red", "Blue", "Yellow", "Green", "Orange", "Purple", "Pink", "Brown", "Black", "White"], sentences: ["Red balloon"] },
+        { id: "days", name: "Days of the week", mode: "ordered-list", listItems: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], sentences: ["Monday"] },
+        { id: "months", name: "Month of the year", mode: "ordered-list", listItems: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], sentences: ["January"] },
+        { id: "food", name: "Food", sentences: ["Eat banana", "More milk please", "Yummy red apple", "I want some water"] },
+        { id: "family", name: "Family", sentences: ["Hi Mama", "Love you Dada", "Hug baby sister", "Grandma is here now"] },
+        { id: "body_parts", name: "Body parts", sentences: ["Touch nose", "Clap your hands", "Stomp two feet", "Point to your eyes"] },
+        { id: "behavior", name: "Behavior", sentences: ["Gentle hands", "Share the toy", "Say thank you", "We take turns nicely"] },
+        { id: "action_words", name: "Action words", sentences: ["Jump up", "Run fast now", "Clap hands together", "Let us dance around"] },
+        { id: "opposite_words", name: "Opposite words", sentences: ["Big and small", "Tall and short", "Up and down", "Hot and cold water"] },
+        { id: "toys", name: "Toys", sentences: ["My ball", "Roll the ball", "Build tall blocks", "Push the blue train"] },
+        { id: "greetings", name: "Greetings", sentences: ["Hi friend", "Bye bye", "Good morning Mama", "Nice to see you"] },
+        { id: "clothes", name: "Clothes", sentences: ["Put shoes", "Wear red hat", "Zip my coat", "Put on warm socks"] },
+        { id: "solar_system", name: "Solar system", sentences: ["Bright sun", "See the moon", "Twinkle little star", "We live on Earth"] },
+        { id: "household_items", name: "Household items", sentences: ["Open door", "Turn on light", "Sit on chair", "Wipe the clean table"] },
+        { id: "questions_requests", name: "Questions and requests", sentences: ["More please", "Help me please", "Where is ball", "Can I have water"] },
+        { id: "climate_weather", name: "Climate and weather", sentences: ["Sunny day", "Rain is falling", "Look at clouds", "Wind is blowing fast"] },
+        { id: "bedroom_items", name: "Things in the bedroom", sentences: ["Soft pillow", "Cozy warm bed", "Read bedtime book", "Turn off bedroom lamp"] },
+        { id: "classroom_items", name: "Things in the classroom", sentences: ["Color crayon", "Read a book", "Sit on rug", "Draw with my pencil"] },
+        { id: "kitchen_items", name: "Things in the kitchen", sentences: ["My cup", "Hold the spoon", "Bowl of soup", "Wash hands at sink"] },
+        { id: "emotions", name: "Emotions", sentences: ["I happy", "Feel so excited", "Give warm hug", "I am feeling proud"] },
+        { id: "animals", name: "Animals", sentences: ["Brown dog", "Kitty says meow", "Big gray elephant", "Little yellow duck swims"] },
+        { id: "fun_phrases", name: "Fun phrases", sentences: ["Uh oh", "Peek a boo", "Ready set go", "Yay we did it"] },
+        { id: "places", name: "Places", sentences: ["Go park", "Walk to school", "Play at beach", "Drive to the store"] }
+      ];
+
+      const NUMBERS_SUBCATEGORIES = [
+        { id: "num_1_50", title: "Numbers 1 to 50", shortTitle: "1 to 50", colorIdx: 0, mode: "sequence", start: 1, end: 50, step: 1, waveSize: 4 },
+        { id: "num_by_2", title: "Count by 2s (to 50)", shortTitle: "Count by 2s", colorIdx: 1, mode: "sequence", start: 2, end: 50, step: 2, waveSize: 4 },
+        { id: "num_by_5", title: "Count by 5s (to 100)", shortTitle: "Count by 5s", colorIdx: 2, mode: "sequence", start: 5, end: 100, step: 5, waveSize: 4 },
+        { id: "num_by_10", title: "Count by 10s (to 100)", shortTitle: "Count by 10s", colorIdx: 3, mode: "sequence", start: 10, end: 100, step: 10, waveSize: 4 },
+        { id: "num_count_1by1", title: "Count Balloons 1 by 1", shortTitle: "Count 1 by 1", colorIdx: 4, mode: "count-objects", maxObjects: 20 },
+        { id: "num_french_20", title: "1 to 20 in French", shortTitle: "French 1–20", colorIdx: 0, mode: "french-20", waveSize: 4 }
+      ];
+
+      const FRENCH_NUMBERS_1_20 = [
+        { num: 1, fr: "UN" }, { num: 2, fr: "DEUX" }, { num: 3, fr: "TROIS" }, { num: 4, fr: "QUATRE" },
+        { num: 5, fr: "CINQ" }, { num: 6, fr: "SIX" }, { num: 7, fr: "SEPT" }, { num: 8, fr: "HUIT" },
+        { num: 9, fr: "NEUF" }, { num: 10, fr: "DIX" }, { num: 11, fr: "ONZE" }, { num: 12, fr: "DOUZE" },
+        { num: 13, fr: "TREIZE" }, { num: 14, fr: "QUATORZE" }, { num: 15, fr: "QUINZE" }, { num: 16, fr: "SEIZE" },
+        { num: 17, fr: "DIX-SEPT" }, { num: 18, fr: "DIX-HUIT" }, { num: 19, fr: "DIX-NEUF" }, { num: 20, fr: "VINGT" }
+      ];
+
+      // =========================================================================
+      // 2. APPLICATION STATE & MANAGED TIMERS
+      // =========================================================================
+      let categories = [];
+      let activeCategoryId = "greetings";
+      let activeMode = "sentences"; // "sentences" | "ordered-list" | "number-sequence" | "count-objects" | "french-20"
+      let activeWordFilter = "all";
+      let currentSentenceIdx = 0;
+      let activeSentenceWords = [];
+      let revealedWordFlags = [];
+      let isCelebrationStage = false;
+      let isGameCanvasActive = false;
+
+      let activeOrderedListItems = [];
+      let orderedListCursor = 0;
+
+      let activeNumberSub = null;
+      let numberSequenceItems = [];
+      let numberSequenceCursor = 0;
+      let currentObjectTargetCount = 1;
+      let objectsPoppedInRound = 0;
+
+      let gameBalloons = [];
+      let fxParticles = [];
+      const managedTimeouts = new Set();
+
+      function scheduleManagedTimeout(fn, delayMs) {
+        const id = setTimeout(() => {
+          managedTimeouts.delete(id);
+          fn();
+        }, delayMs);
+        managedTimeouts.add(id);
+        return id;
+      }
+
+      function clearAllManagedTimers() {
+        managedTimeouts.forEach((id) => clearTimeout(id));
+        managedTimeouts.clear();
+      }
+
+      function loadCategories() {
+        try {
+          const raw = localStorage.getItem(STORAGE_CATEGORIES_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              categories = parsed;
+              return;
+            }
+          }
+        } catch (_) {}
+        categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+      }
+
+      function saveCategories() {
+        try {
+          localStorage.setItem(STORAGE_CATEGORIES_KEY, JSON.stringify(categories));
+        } catch (_) {}
+      }
+
+      function getActiveApiKey() {
+        try {
+          return (localStorage.getItem(STORAGE_API_KEY) || "").trim();
+        } catch (_) {
+          return "";
+        }
+      }
+
+      // =========================================================================
+      // 3. WEB AUDIO CARTOON BUBBLE-BURST + CHILD GIGGLE SYNTHESIZER
+      // =========================================================================
+      class ToddlerSoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.compressor = null;
+          this.masterGain = null;
+          this.unlocked = false;
+        }
+
+        ensureContext() {
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (AudioCtx) {
+                this.ctx = new AudioCtx();
+                this.compressor = this.ctx.createDynamicsCompressor();
+                this.compressor.threshold.setValueAtTime(-14, this.ctx.currentTime);
+                this.compressor.knee.setValueAtTime(18, this.ctx.currentTime);
+                this.compressor.ratio.setValueAtTime(4, this.ctx.currentTime);
+                this.compressor.attack.setValueAtTime(0.003, this.ctx.currentTime);
+                this.compressor.release.setValueAtTime(0.18, this.ctx.currentTime);
+
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.setValueAtTime(1.35, this.ctx.currentTime);
+
+                this.compressor.connect(this.masterGain);
+                this.masterGain.connect(this.ctx.destination);
+              }
+            }
+            if (this.ctx && this.ctx.state === "suspended") {
+              this.ctx.resume().catch(() => {});
+            }
+            if (this.ctx && !this.unlocked) {
+              const buf = this.ctx.createBuffer(1, 1, 22050);
+              const src = this.ctx.createBufferSource();
+              src.buffer = buf;
+              src.connect(this.ctx.destination);
+              src.start(0);
+              this.unlocked = true;
+            }
+          } catch (_) {}
+          return this.ctx;
+        }
+
+        getOut() {
+          return this.compressor || (this.ctx ? this.ctx.destination : null);
+        }
+
+        playElasticStretch() {
+          const ctx = this.ensureContext();
+          const out = this.getOut();
+          if (!ctx || !out) return;
+          try {
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(190, now);
+            osc.frequency.exponentialRampToValueAtTime(560, now + 0.06);
+            osc.frequency.exponentialRampToValueAtTime(430, now + 0.14);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.36, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            osc.connect(gain);
+            gain.connect(out);
+            osc.start(now);
+            osc.stop(now + 0.16);
+          } catch (_) {}
+        }
+
+        playDramaticBurstSound() {
+          const ctx = this.ensureContext();
+          const out = this.getOut();
+          if (!ctx || !out) return;
+          try {
+            const now = ctx.currentTime;
+
+            // Layer 1: Squishy upward rubber-stretch chirp
+            const chirp = ctx.createOscillator();
+            const chirpGain = ctx.createGain();
+            chirp.type = "triangle";
+            chirp.frequency.setValueAtTime(185, now);
+            chirp.frequency.exponentialRampToValueAtTime(550, now + 0.055);
+            chirpGain.gain.setValueAtTime(0.001, now);
+            chirpGain.gain.linearRampToValueAtTime(0.55, now + 0.012);
+            chirpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+            chirp.connect(chirpGain);
+            chirpGain.connect(out);
+            chirp.start(now);
+            chirp.stop(now + 0.07);
+
+            // Layer 2: Punchy sub-bass balloon pop thump
+            const sub = ctx.createOscillator();
+            const subGain = ctx.createGain();
+            sub.type = "sine";
+            sub.frequency.setValueAtTime(220, now + 0.01);
+            sub.frequency.exponentialRampToValueAtTime(36, now + 0.19);
+            subGain.gain.setValueAtTime(0.95, now + 0.01);
+            subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.20);
+            sub.connect(subGain);
+            subGain.connect(out);
+            sub.start(now + 0.01);
+            sub.stop(now + 0.21);
+
+            // Layer 3: Crisp high-pressure air-burst noise snap
+            const noiseLen = Math.floor(ctx.sampleRate * 0.15);
+            const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+            const data = noiseBuf.getChannelData(0);
+            for (let i = 0; i < noiseLen; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / noiseLen, 1.55);
+            }
+            const noiseSrc = ctx.createBufferSource();
+            noiseSrc.buffer = noiseBuf;
+            const hp = ctx.createBiquadFilter();
+            hp.type = "highpass";
+            hp.frequency.setValueAtTime(900, now);
+            const bp = ctx.createBiquadFilter();
+            bp.type = "bandpass";
+            bp.frequency.setValueAtTime(2050, now);
+            bp.Q.setValueAtTime(0.75, now);
+            const noiseGain = ctx.createGain();
+            noiseGain.gain.setValueAtTime(0.95, now + 0.008);
+            noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            noiseSrc.connect(hp);
+            hp.connect(bp);
+            bp.connect(noiseGain);
+            noiseGain.connect(out);
+            noiseSrc.start(now + 0.008);
+
+            // Layer 4: Sparkly cartoon bubble-pop harmonics
+            [
+              { f0: 780,  f1: 1320, t: 0.015, dur: 0.11 },
+              { f0: 1040, f1: 1760, t: 0.042, dur: 0.13 },
+              { f0: 1318, f1: 2093, t: 0.072, dur: 0.15 }
+            ].forEach((p) => {
+              const st = now + p.t;
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(p.f0, st);
+              osc.frequency.exponentialRampToValueAtTime(p.f1, st + p.dur);
+              g.gain.setValueAtTime(0.001, st);
+              g.gain.linearRampToValueAtTime(0.24, st + 0.012);
+              g.gain.exponentialRampToValueAtTime(0.001, st + p.dur);
+              osc.connect(g);
+              g.connect(out);
+              osc.start(st);
+              osc.stop(st + p.dur + 0.01);
+            });
+          } catch (_) {}
+        }
+
+        _renderGiggleSyllables(syllables, delaySec = 0) {
+          const ctx = this.ensureContext();
+          const out = this.getOut();
+          if (!ctx || !out) return;
+          try {
+            const baseStart = ctx.currentTime + delaySec;
+            const breathLen = Math.floor(ctx.sampleRate * 0.06);
+            const breathBuf = ctx.createBuffer(1, breathLen, ctx.sampleRate);
+            const bData = breathBuf.getChannelData(0);
+            for (let i = 0; i < breathLen; i++) {
+              bData[i] = (Math.random() * 2 - 1) * Math.sin((i / breathLen) * Math.PI);
+            }
+
+            syllables.forEach((s) => {
+              const st = baseStart + s.t;
+              const osc1 = ctx.createOscillator();
+              const osc2 = ctx.createOscillator();
+              osc1.type = "triangle";
+              osc2.type = "sawtooth";
+
+              osc1.frequency.setValueAtTime(s.f0, st);
+              osc1.frequency.exponentialRampToValueAtTime(s.f1, st + s.dur * 0.62);
+              osc1.frequency.exponentialRampToValueAtTime(s.f0 * 0.96, st + s.dur);
+
+              osc2.frequency.setValueAtTime(s.f0 * 2, st);
+              osc2.frequency.exponentialRampToValueAtTime(s.f1 * 2, st + s.dur * 0.62);
+              osc2.frequency.exponentialRampToValueAtTime(s.f0 * 1.92, st + s.dur);
+
+              const osc2Gain = ctx.createGain();
+              osc2Gain.gain.setValueAtTime(0.26, st);
+
+              const f1 = ctx.createBiquadFilter();
+              f1.type = "bandpass";
+              f1.frequency.setValueAtTime(750, st);
+              f1.Q.setValueAtTime(4.2, st);
+
+              const f2 = ctx.createBiquadFilter();
+              f2.type = "bandpass";
+              f2.frequency.setValueAtTime(1950, st);
+              f2.Q.setValueAtTime(5.0, st);
+
+              const f1Gain = ctx.createGain();
+              f1Gain.gain.setValueAtTime(0.85, st);
+              const f2Gain = ctx.createGain();
+              f2Gain.gain.setValueAtTime(0.55, st);
+
+              const env = ctx.createGain();
+              env.gain.setValueAtTime(0.001, st);
+              env.gain.linearRampToValueAtTime(s.amp, st + 0.022);
+              env.gain.exponentialRampToValueAtTime(0.001, st + s.dur);
+
+              osc1.connect(f1);
+              osc1.connect(f2);
+              osc2.connect(osc2Gain);
+              osc2Gain.connect(f1);
+              osc2Gain.connect(f2);
+              f1.connect(f1Gain);
+              f2.connect(f2Gain);
+              f1Gain.connect(env);
+              f2Gain.connect(env);
+              env.connect(out);
+
+              osc1.start(st);
+              osc2.start(st);
+              osc1.stop(st + s.dur + 0.015);
+              osc2.stop(st + s.dur + 0.015);
+
+              const breathSrc = ctx.createBufferSource();
+              breathSrc.buffer = breathBuf;
+              const bf = ctx.createBiquadFilter();
+              bf.type = "bandpass";
+              bf.frequency.setValueAtTime(1650, st);
+              bf.Q.setValueAtTime(1.4, st);
+              const bg = ctx.createGain();
+              bg.gain.setValueAtTime(0.22, st);
+              bg.gain.exponentialRampToValueAtTime(0.001, st + 0.055);
+              breathSrc.connect(bf);
+              bf.connect(bg);
+              bg.connect(out);
+              breathSrc.start(st);
+            });
+          } catch (_) {}
+        }
+
+        playMiniChildGiggle(delaySec = 0.08) {
+          this._renderGiggleSyllables([
+            { t: 0.00, dur: 0.11, f0: 560, f1: 710, amp: 0.62 },
+            { t: 0.13, dur: 0.13, f0: 610, f1: 760, amp: 0.68 }
+          ], delaySec);
+        }
+
+        playChildGiggleSound(delaySec = 0) {
+          this._renderGiggleSyllables([
+            { t: 0.00, dur: 0.12, f0: 520, f1: 680, amp: 0.72 },
+            { t: 0.14, dur: 0.12, f0: 560, f1: 720, amp: 0.78 },
+            { t: 0.29, dur: 0.13, f0: 610, f1: 760, amp: 0.82 },
+            { t: 0.45, dur: 0.13, f0: 570, f1: 710, amp: 0.76 },
+            { t: 0.61, dur: 0.18, f0: 620, f1: 780, amp: 0.80 }
+          ], delaySec);
+        }
+      }
+
+      const sfx = new ToddlerSoundEngine();
+      let speechPrimed = false;
+
+      function unlockAudio() {
+        sfx.ensureContext();
+        if (speechPrimed) return;
+        speechPrimed = true;
+        try {
+          if ("speechSynthesis" in window) {
+            window.speechSynthesis.getVoices();
+            const primer = new SpeechSynthesisUtterance(" ");
+            primer.volume = 0;
+            window.speechSynthesis.speak(primer);
+          }
+        } catch (_) {}
+      }
+
+      ["pointerdown", "touchstart", "click"].forEach((evt) => {
+        document.addEventListener(evt, unlockAudio, { capture: true, passive: true });
+      });
+
+      // =========================================================================
+      // 4. GEMINI "LEDA" VOICE ENGINE + WEB SPEECH FALLBACK
+      // =========================================================================
+      const audioBufferCache = new Map();
+      const inflightTts = new Map();
+      let activeAudioSource = null;
+      let playbackSerial = 0;
+
+      function normalizeForLeda(rawText) {
+        const clean = String(rawText || "").replace(/\s+/g, " ").trim();
+        if (!clean) return "";
+        if (/^\d+$/.test(clean)) return clean;
+        const lower = clean.toLowerCase();
+        if (lower.includes(" ")) {
+          return lower.charAt(0).toUpperCase() + lower.slice(1) + "!";
+        }
+        return lower + ".";
+      }
+
+      function base64ToUint8Array(base64) {
+        const bin = atob(base64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) {
+          bytes[i] = bin.charCodeAt(i);
+        }
+        return bytes;
+      }
+
+      function pcmBytesToAudioBuffer(ctx, bytes, sampleRate = 24000) {
+        const usableLen = bytes.byteLength - (bytes.byteLength % 2);
+        const samples = usableLen / 2;
+        const buffer = ctx.createBuffer(1, samples, sampleRate);
+        const ch = buffer.getChannelData(0);
+        const view = new DataView(bytes.buffer, bytes.byteOffset, usableLen);
+        for (let i = 0; i < samples; i++) {
+          ch[i] = view.getInt16(i * 2, true) / 32768.0;
+        }
+        return buffer;
+      }
+
+      async function decodeGeminiAudioToBuffer(base64Data, mimeType) {
+        const ctx = sfx.ensureContext();
+        if (!ctx) throw new Error("No AudioContext");
+        const bytes = base64ToUint8Array(base64Data);
+        const isWav = bytes.length >= 4 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46;
+
+        if (isWav || /wav|mp3|ogg|mpeg/i.test(mimeType || "")) {
+          const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+          try {
+            return await ctx.decodeAudioData(copy);
+          } catch (_) {
+            if (isWav && bytes.length > 44) {
+              const rate = new DataView(bytes.buffer, bytes.byteOffset, 44).getUint32(24, true) || 24000;
+              return pcmBytesToAudioBuffer(ctx, bytes.subarray(44), rate);
+            }
+          }
+        }
+        const match = String(mimeType || "").match(/rate=(\d+)/i);
+        const rate = match ? parseInt(match[1], 10) : 24000;
+        return pcmBytesToAudioBuffer(ctx, bytes, rate);
+      }
+
+      async function fetchLedaAudioBuffer(text, isFrench = false, onDiagnostic = null) {
+        const normalized = normalizeForLeda(text);
+        if (!normalized) return null;
+        const cacheKey = `${isFrench ? "fr" : "en"}:${normalized}`;
+        if (audioBufferCache.has(cacheKey)) return audioBufferCache.get(cacheKey);
+        if (inflightTts.has(cacheKey)) return inflightTts.get(cacheKey);
+
+        const apiKey = getActiveApiKey();
+        if (!apiKey) return null;
+
+        const task = (async () => {
+          const promptText = isFrench
+            ? `Say in a warm, bright, cheerful, melodic early-childhood teacher voice like Ms. Rachel, articulating clearly in French for a toddler: "${normalized}"`
+            : `Say in a warm, bright, cheerful, melodic early-childhood teacher voice like Ms. Rachel, articulating clearly for a toddler: "${normalized}"`;
+
+          const models = ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"];
+          let lastErr = "";
+
+          for (const model of models) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            try {
+              const res = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  contents: [{ parts: [{ text: promptText }] }],
+                  generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                      voiceConfig: { prebuiltVoiceConfig: { voiceName: "Leda" } }
+                    }
+                  }
+                })
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                lastErr = data?.error?.message || `HTTP ${res.status}`;
+                continue;
+              }
+              const parts = data?.candidates?.[0]?.content?.parts || [];
+              const audioPart = parts.find((p) => p.inlineData && p.inlineData.data);
+              if (!audioPart) {
+                lastErr = `No audio returned by ${model}`;
+                continue;
+              }
+              const buf = await decodeGeminiAudioToBuffer(audioPart.inlineData.data, audioPart.inlineData.mimeType || "audio/L16;rate=24000");
+              audioBufferCache.set(cacheKey, buf);
+              if (onDiagnostic) onDiagnostic(true, `Leda spoke via ${model}!`);
+              return buf;
+            } catch (err) {
+              lastErr = err?.message || "Network error";
+            }
+          }
+          if (onDiagnostic) onDiagnostic(false, lastErr || "Gemini TTS failed");
+          return null;
+        })();
+
+        inflightTts.set(cacheKey, task);
+        try {
+          return await task;
+        } finally {
+          inflightTts.delete(cacheKey);
+        }
+      }
+
+      function playDecodedAudioBuffer(audioBuffer, token, withGiggleAfter, onDone) {
+        const ctx = sfx.ensureContext();
+        if (!ctx || !audioBuffer) return false;
+        try {
+          if (activeAudioSource) {
+            try { activeAudioSource.stop(); } catch (_) {}
+            activeAudioSource = null;
+          }
+          const src = ctx.createBufferSource();
+          src.buffer = audioBuffer;
+          src.connect(ctx.destination);
+          activeAudioSource = src;
+          src.onended = () => {
+            if (activeAudioSource === src) activeAudioSource = null;
+            if (token !== playbackSerial) return;
+            if (withGiggleAfter === "mini") sfx.playMiniChildGiggle(0.06);
+            else if (withGiggleAfter) sfx.playChildGiggleSound(0.08);
+            setSpeakingUi(false);
+            if (onDone) onDone();
+          };
+          src.start(0);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function setSpeakingUi(active, label = "") {
+        const wave = document.getElementById("waveBars");
+        const txt = document.getElementById("soundTestLabel");
+        if (!wave || !txt) return;
+        if (active) {
+          wave.classList.add("is-speaking");
+          txt.textContent = label || "Leda...";
+        } else {
+          wave.classList.remove("is-speaking");
+          txt.textContent = "Sound Test";
+        }
+      }
+
+      function refreshVoiceStatusUi() {
+        const hasKey = Boolean(getActiveApiKey());
+        const pill = document.getElementById("adminVoiceStatusPill");
+        const txt = document.getElementById("adminVoiceStatusText");
+        if (pill) pill.classList.toggle("active", hasKey);
+        if (txt) txt.textContent = hasKey ? "Leda Voice Active" : "Browser Fallback";
+      }
+
+      function playBrowserFallbackSpeech(normalizedText, token, withGiggleAfter, isFrench, onDone) {
+        try {
+          if ("speechSynthesis" in window) {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(normalizedText);
+            const voices = window.speechSynthesis.getVoices() || [];
+            if (isFrench) {
+              const fr = voices.find((v) => /^fr/i.test(v.lang));
+              if (fr) utter.voice = fr;
+              utter.lang = "fr-FR";
+            } else {
+              const en = voices.find((v) => /^en/i.test(v.lang) && /samantha|ava|allison|aria|jenny|victoria|female/i.test(v.name)) ||
+                         voices.find((v) => /^en/i.test(v.lang));
+              if (en) utter.voice = en;
+            }
+            utter.pitch = 1.12;
+            utter.rate = 0.86;
+            let done = false;
+            const finish = () => {
+              if (done) return;
+              done = true;
+              if (token !== playbackSerial) return;
+              if (withGiggleAfter === "mini") sfx.playMiniChildGiggle(0.06);
+              else if (withGiggleAfter) sfx.playChildGiggleSound(0.08);
+              setSpeakingUi(false);
+              if (onDone) onDone();
+            };
+            utter.onend = finish;
+            utter.onerror = finish;
+            scheduleManagedTimeout(finish, Math.max(950, normalizedText.length * 85));
+            window.speechSynthesis.speak(utter);
+            return;
+          }
+        } catch (_) {}
+        if (withGiggleAfter === "mini") sfx.playMiniChildGiggle(0.06);
+        else if (withGiggleAfter) sfx.playChildGiggleSound(0.08);
+        setSpeakingUi(false);
+        if (onDone) onDone();
+      }
+
+      async function speakWithLeda(rawText, { withGiggleAfter = false, isFrench = false, onDone = null, onDiagnostic = null } = {}) {
+        unlockAudio();
+        const normalized = normalizeForLeda(rawText);
+        if (!normalized) {
+          if (onDone) onDone();
+          return;
+        }
+        const token = ++playbackSerial;
+        setSpeakingUi(true, normalized.replace(/[.!]$/, ""));
+
+        try {
+          if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        } catch (_) {}
+
+        const cacheKey = `${isFrench ? "fr" : "en"}:${normalized}`;
+        if (audioBufferCache.has(cacheKey)) {
+          if (playDecodedAudioBuffer(audioBufferCache.get(cacheKey), token, withGiggleAfter, onDone)) {
+            if (onDiagnostic) onDiagnostic(true, "Leda spoke from memory cache!");
+            return;
+          }
+        }
+
+        if (getActiveApiKey()) {
+          const buf = await Promise.race([
+            fetchLedaAudioBuffer(normalized, isFrench, onDiagnostic),
+            new Promise((resolve) => setTimeout(() => resolve("TIMEOUT"), 2400))
+          ]);
+          if (token !== playbackSerial) return;
+          if (buf && buf !== "TIMEOUT") {
+            if (playDecodedAudioBuffer(buf, token, withGiggleAfter, onDone)) return;
+          } else if (buf === "TIMEOUT" && onDiagnostic) {
+            onDiagnostic(false, "Gemini TTS timed out (>2.4s); using fallback.");
+          }
+        }
+
+        playBrowserFallbackSpeech(normalized, token, withGiggleAfter, isFrench, onDone);
+      }
+
+      function prewarmLedaWords(items, isFrench = false) {
+        if (!getActiveApiKey()) return;
+        items.slice(0, 6).forEach((item, idx) => {
+          scheduleManagedTimeout(() => {
+            fetchLedaAudioBuffer(item, isFrench).catch(() => {});
+          }, idx * 240);
+        });
+      }
+
+      // =========================================================================
+      // 5. GLOSSY SVG BALLOON MARKUP FOR MENUS
+      // =========================================================================
+      function createGlossyBalloonSvg(palette, uid) {
+        const gId = `bGrad_${uid}`;
+        const sId = `bShine_${uid}`;
+        return `
+          <svg viewBox="0 0 110 144" width="100%" height="auto" aria-hidden="true">
+            <defs>
+              <radialGradient id="${gId}" cx="34%" cy="30%" r="68%">
+                <stop offset="0%" stop-color="${palette.shine}"/>
+                <stop offset="22%" stop-color="${palette.bright}"/>
+                <stop offset="70%" stop-color="${palette.mid}"/>
+                <stop offset="100%" stop-color="${palette.shade}"/>
+              </radialGradient>
+              <radialGradient id="${sId}" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="rgba(255,255,255,0.92)"/>
+                <stop offset="55%" stop-color="rgba(255,255,255,0.35)"/>
+                <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+              </radialGradient>
+            </defs>
+            <path d="M55,112 Q58,126 52,140" stroke="${palette.string}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+            <path d="M55,8 C94,8 96,56 76,82 C66,96 59,102 55,102 C51,102 44,96 34,82 C14,56 16,8 55,8 Z" fill="url(#${gId})"/>
+            <ellipse cx="38" cy="34" rx="14" ry="7.5" transform="rotate(-32 38 34)" fill="url(#${sId})"/>
+            <polygon points="51,101 59,101 62,109 48,109" fill="${palette.knot}"/>
+          </svg>
+        `;
+      }
+
+      // =========================================================================
+      // 6. FULL-VIEWPORT CANVAS, BURST PARTICLES & UPWARD FLIGHT BOUNDS
+      // =========================================================================
+      const canvas = document.getElementById("fxAndGameCanvas");
+      const ctx = canvas ? canvas.getContext("2d") : null;
+      let viewWidth = window.innerWidth || 390;
+      let viewHeight = window.innerHeight || 844;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resizeCanvas() {
+        if (!canvas || !ctx) return;
+        const hud = document.getElementById("globalTopHud");
+        const h = hud ? Math.ceil(hud.getBoundingClientRect().height) + 4 : 68;
+        document.documentElement.style.setProperty("--hud-safe-top", `${Math.max(64, h)}px`);
+
+        viewWidth = Math.max(200, Math.round(window.innerWidth || 390));
+        viewHeight = Math.max(240, Math.round(window.innerHeight || 844));
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.floor(viewWidth * dpr);
+        canvas.height = Math.floor(viewHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function spawnBurstParticles(x, y, palette) {
+        fxParticles.push({ type: "ring", x, y, r: 16, maxR: 112, alpha: 0.85, color: palette.bright });
+        for (let i = 0; i < 14; i++) {
+          const angle = (Math.PI * 2 * i) / 14 + (Math.random() - 0.5) * 0.25;
+          const speed = 4.2 + Math.random() * 6.2;
+          fxParticles.push({
+            type: "shred", x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 2.0,
+            size: 9 + Math.random() * 7,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.34,
+            color: i % 2 === 0 ? palette.mid : palette.bright,
+            life: 0, maxLife: 40 + Math.random() * 14
+          });
+        }
+        for (let i = 0; i < 20; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 2.6 + Math.random() * 7.2;
+          fxParticles.push({
+            type: "confetti", x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.6,
+            w: 7 + Math.random() * 6,
+            h: 4 + Math.random() * 4,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.30,
+            color: palette.confetti[i % palette.confetti.length],
+            life: 0, maxLife: 42 + Math.random() * 16
+          });
+        }
+      }
+
+      function showFloatingReveal(x, y, text, color) {
+        const badge = document.createElement("div");
+        badge.className = "floating-word-reveal";
+        badge.style.left = `${x}px`;
+        badge.style.top = `${y}px`;
+        badge.style.color = color;
+        badge.textContent = text;
+        document.body.appendChild(badge);
+        scheduleManagedTimeout(() => badge.remove(), 1160);
+      }
+
+      function getTopWrapLimitY() {
+        const hudPanel = document.getElementById("gameplayHudPanel");
+        const topHud = document.getElementById("globalTopHud");
+        let panelBottom = 148;
+        if (hudPanel && !document.getElementById("gameplayScreen")?.classList.contains("hidden")) {
+          const r = hudPanel.getBoundingClientRect();
+          if (r.bottom > 60) panelBottom = r.bottom;
+        } else if (topHud) {
+          const r = topHud.getBoundingClientRect();
+          if (r.bottom > 40) panelBottom = r.bottom + 64;
+        }
+        return Math.max(130, panelBottom);
+      }
+
+      // =========================================================================
+      // 7. SCREEN NAVIGATION & MENU RENDERERS
+      // =========================================================================
+      function setScreenVisibility(id, visible, displayVal = "flex") {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (visible) {
+          el.classList.remove("hidden");
+          el.style.display = displayVal;
+        } else {
+          el.classList.add("hidden");
+          el.style.display = "none";
+        }
+      }
+
+      function stopAllTimersAndAudio() {
+        clearAllManagedTimers();
+        playbackSerial++;
+        if (activeAudioSource) {
+          try { activeAudioSource.stop(); } catch (_) {}
+          activeAudioSource = null;
+        }
+        try {
+          if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        } catch (_) {}
+        setSpeakingUi(false);
+        document.querySelectorAll(".floating-word-reveal").forEach((el) => el.remove());
+      }
+
+      function updateTopHud(screenName, title = "Menu") {
+        const badge = document.getElementById("activeCategoryBadge");
+        if (screenName === "intro") {
+          setScreenVisibility("globalTopHud", false);
+          return;
+        }
+        setScreenVisibility("globalTopHud", true, "block");
+        if (badge) badge.textContent = title;
+
+        if (screenName === "menu") {
+          setScreenVisibility("menuBackBtn", false);
+          setScreenVisibility("numbersBackBtn", false);
+        } else if (screenName === "numbers-submenu") {
+          setScreenVisibility("menuBackBtn", true, "inline-flex");
+          setScreenVisibility("numbersBackBtn", false);
+        } else if (screenName === "game") {
+          setScreenVisibility("menuBackBtn", true, "inline-flex");
+          setScreenVisibility("numbersBackBtn", activeCategoryId === "numbers", "inline-flex");
+        }
+      }
+
+      function renderCategoryGrid() {
+        const grid = document.getElementById("categoryBalloonGrid");
+        if (!grid) return;
+        grid.innerHTML = "";
+
+        categories.forEach((cat, idx) => {
+          const paletteIdx = typeof cat.colorIdx === "number"
+            ? cat.colorIdx % BALLOON_PALETTES.length
+            : GRID_COLOR_PATTERN[idx % GRID_COLOR_PATTERN.length];
+          const palette = BALLOON_PALETTES[paletteIdx];
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cat-balloon-card";
+          btn.style.animationDelay = `${(idx % 5) * 0.25}s`;
+          btn.setAttribute("aria-label", cat.name);
+
+          const fontSize = cat.name.length > 18 ? "10.5px" : cat.name.length > 11 ? "12px" : "13.5px";
+          const textStyle = palette.textColor === "#1E293B"
+            ? `font-size:${fontSize};color:#1E293B;text-shadow:none;`
+            : `font-size:${fontSize};`;
+
+          btn.innerHTML = `
+            <div class="balloon-svg-wrap">
+              ${createGlossyBalloonSvg(palette, `${cat.id}_${idx}`)}
+              <span class="cat-balloon-label" style="${textStyle}">${cat.name}</span>
+            </div>
+          `;
+
+          btn.addEventListener("click", () => {
+            if (btn.dataset.popping === "1") return;
+            btn.dataset.popping = "1";
+
+            unlockAudio();
+            const rect = btn.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height * 0.44;
+
+            sfx.playElasticStretch();
+            btn.classList.add("is-squishing");
+
+            scheduleManagedTimeout(() => {
+              btn.classList.remove("is-squishing");
+              btn.classList.add("is-popped");
+              sfx.playDramaticBurstSound();
+              sfx.playChildGiggleSound(0.12);
+              spawnBurstParticles(cx, cy, palette);
+              showFloatingReveal(cx, cy, cat.name.toUpperCase(), palette.revealColor);
+              speakWithLeda(cat.name);
+
+              scheduleManagedTimeout(() => {
+                if (cat.isNumbersHub) {
+                  window.openNumbersSubmenu();
+                } else {
+                  window.startSentenceCategory(cat.id);
+                }
+              }, 460);
+            }, 130);
+          });
+
+          grid.appendChild(btn);
+        });
+      }
+
+      function renderNumbersSubgrid() {
+        const grid = document.getElementById("numbersSubcategoryGrid");
+        if (!grid) return;
+        grid.innerHTML = "";
+
+        NUMBERS_SUBCATEGORIES.forEach((sub, idx) => {
+          const palette = BALLOON_PALETTES[sub.colorIdx % BALLOON_PALETTES.length];
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cat-balloon-card";
+          btn.style.animationDelay = `${idx * 0.22}s`;
+          btn.setAttribute("aria-label", sub.title);
+
+          const textStyle = palette.textColor === "#1E293B"
+            ? "font-size:13.5px;color:#1E293B;text-shadow:none;"
+            : "font-size:13.5px;";
+
+          btn.innerHTML = `
+            <div class="balloon-svg-wrap">
+              ${createGlossyBalloonSvg(palette, `sub_${sub.id}`)}
+              <span class="cat-balloon-label" style="${textStyle}">${sub.title}</span>
+            </div>
+          `;
+
+          btn.addEventListener("click", () => {
+            if (btn.dataset.popping === "1") return;
+            btn.dataset.popping = "1";
+
+            unlockAudio();
+            const rect = btn.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height * 0.44;
+
+            sfx.playElasticStretch();
+            btn.classList.add("is-squishing");
+
+            scheduleManagedTimeout(() => {
+              btn.classList.remove("is-squishing");
+              btn.classList.add("is-popped");
+              sfx.playDramaticBurstSound();
+              sfx.playChildGiggleSound(0.12);
+              spawnBurstParticles(cx, cy, palette);
+              showFloatingReveal(cx, cy, sub.shortTitle.toUpperCase(), palette.revealColor);
+              speakWithLeda(sub.title);
+
+              scheduleManagedTimeout(() => {
+                window.startNumberMode(sub.id);
+              }, 460);
+            }, 130);
+          });
+
+          grid.appendChild(btn);
+        });
+      }
+
+      window.__appOnOpenCategoryMenu = function () {
+        stopAllTimersAndAudio();
+        isGameCanvasActive = false;
+        gameBalloons = [];
+
+        setScreenVisibility("introScreen", false);
+        setScreenVisibility("numbersSubmenuScreen", false);
+        setScreenVisibility("gameplayScreen", false);
+        setScreenVisibility("categoryMenuScreen", true, "flex");
+
+        updateTopHud("menu", "Menu");
+        resizeCanvas();
+        renderCategoryGrid();
+        unlockAudio();
+      };
+
+      window.backToMenu = function (e) {
+        window.openCategoryMenu(e);
+      };
+
+      window.openNumbersSubmenu = function (e) {
+        if (e) {
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          if (typeof e.stopPropagation === "function") e.stopPropagation();
+        }
+        stopAllTimersAndAudio();
+        isGameCanvasActive = false;
+        gameBalloons = [];
+        activeCategoryId = "numbers";
+
+        setScreenVisibility("introScreen", false);
+        setScreenVisibility("categoryMenuScreen", false);
+        setScreenVisibility("gameplayScreen", false);
+        setScreenVisibility("numbersSubmenuScreen", true, "flex");
+
+        updateTopHud("numbers-submenu", "Numbers");
+        resizeCanvas();
+        renderNumbersSubgrid();
+      };
+
+      // =========================================================================
+      // 8. SENTENCE BUILDER & ORDERED LIST GAMEPLAY (CONTINUOUS UPWARD FLIGHT)
+      // =========================================================================
+      function getFilteredSentences(cat) {
+        const list = Array.isArray(cat.sentences) && cat.sentences.length > 0 ? cat.sentences : ["Hi friend"];
+        if (activeWordFilter === "all") return list;
+        const target = parseInt(activeWordFilter, 10);
+        const filtered = list.filter((s) => s.trim().split(/\s+/).length === target);
+        return filtered.length > 0 ? filtered : list;
+      }
+
+      function renderSentenceSlots() {
+        const bar = document.getElementById("sentenceSlotsBar");
+        if (!bar) return;
+        bar.innerHTML = "";
+        activeSentenceWords.forEach((word, idx) => {
+          const pill = document.createElement("span");
+          pill.className = revealedWordFlags[idx] ? "word-slot-revealed" : "word-slot-hidden";
+          pill.textContent = revealedWordFlags[idx] ? word : "• • •";
+          bar.appendChild(pill);
+        });
+      }
+
+      function launchCurrentSentenceRound() {
+        clearAllManagedTimers();
+        const cat = categories.find((c) => c.id === activeCategoryId) || categories[0];
+        const list = getFilteredSentences(cat);
+        const sentence = list[currentSentenceIdx % list.length];
+
+        activeSentenceWords = sentence.trim().split(/\s+/).slice(0, 4);
+        revealedWordFlags = activeSentenceWords.map(() => false);
+        isCelebrationStage = false;
+
+        renderSentenceSlots();
+        spawnIndividualWordBalloons(activeSentenceWords);
+        prewarmLedaWords([...activeSentenceWords, sentence], false);
+      }
+
+      function spawnIndividualWordBalloons(words) {
+        const count = words.length;
+        const baseRx = Math.min(68, Math.max(46, (viewWidth / (count + 1.2)) * 0.44));
+        const baseRy = baseRx * 1.22;
+
+        gameBalloons = words.map((word, idx) => {
+          const colFrac = count === 1 ? 0.5 : (idx + 0.72) / (count + 0.44);
+          const baseX = Math.max(baseRx + 18, Math.min(viewWidth - baseRx - 18, viewWidth * colFrac));
+          const palette = BALLOON_PALETTES[(idx + currentSentenceIdx) % BALLOON_PALETTES.length];
+          // Stagger vertical starts from lower screen downward so they fly continuously upward
+          const startY = viewHeight - 30 + idx * 78;
+
+          return {
+            isGiantSentence: false,
+            wordIndex: idx,
+            label: word,
+            palette,
+            baseX,
+            x: baseX,
+            y: startY,
+            vy: 1.55 + (idx % 3) * 0.24,
+            rx: baseRx,
+            ry: baseRy,
+            nodPhase: idx * 1.1,
+            nodSpeed: 0.042,
+            swayAmp: 12 + (idx % 2) * 5,
+            scaleX: 1,
+            scaleY: 1,
+            popping: false,
+            popElapsed: 0,
+            popped: false
+          };
+        });
+      }
+
+      function spawnGiantSentenceBalloon(fullSentence) {
+        isCelebrationStage = true;
+        const giantRx = Math.min(155, Math.max(108, viewWidth * 0.30));
+        const giantRy = giantRx * 1.18;
+        const palette = BALLOON_PALETTES[(currentSentenceIdx + 1) % BALLOON_PALETTES.length];
+
+        const giant = {
+          isGiantSentence: true,
+          wordIndex: -1,
+          label: fullSentence,
+          palette,
+          baseX: viewWidth * 0.5,
+          x: viewWidth * 0.5,
+          y: viewHeight + giantRy * 0.55,
+          vy: 1.38,
+          rx: giantRx,
+          ry: giantRy,
+          nodPhase: 0,
+          nodSpeed: 0.035,
+          swayAmp: 10,
+          scaleX: 1,
+          scaleY: 1,
+          popping: false,
+          popElapsed: 0,
+          popped: false,
+          spokenOnce: false
+        };
+
+        gameBalloons = [giant];
+
+        scheduleManagedTimeout(() => {
+          if (!giant.popped && !giant.spokenOnce && isGameCanvasActive) {
+            giant.spokenOnce = true;
+            speakWithLeda(fullSentence, { withGiggleAfter: true });
+          }
+        }, 420);
+      }
+
+      function updateOrderedListProgressUi() {
+        const bar = document.getElementById("numberProgressBar");
+        if (!bar) return;
+        const total = activeOrderedListItems.length;
+        const current = Math.min(orderedListCursor, total);
+        const cat = categories.find((c) => c.id === activeCategoryId);
+        bar.innerHTML = `<span>${cat ? cat.name : "List"}</span> <span style="background:#E0F2FE;color:#0369A1;padding:3px 10px;border-radius:9999px;">${current} / ${total}</span>`;
+      }
+
+      function spawnOrderedListWave(startIndex) {
+        isCelebrationStage = false;
+        const total = activeOrderedListItems.length;
+        const safeStart = startIndex >= total ? 0 : startIndex;
+        orderedListCursor = safeStart;
+        updateOrderedListProgressUi();
+
+        const slice = activeOrderedListItems.slice(safeStart, safeStart + 4);
+        const count = slice.length;
+        const baseRx = Math.min(68, Math.max(46, (viewWidth / (count + 1.2)) * 0.44));
+        const baseRy = baseRx * 1.22;
+
+        gameBalloons = slice.map((itemText, idx) => {
+          const colFrac = count === 1 ? 0.5 : (idx + 0.72) / (count + 0.44);
+          const baseX = Math.max(baseRx + 18, Math.min(viewWidth - baseRx - 18, viewWidth * colFrac));
+          const startY = viewHeight - 30 + idx * 78;
+
+          let palette = BALLOON_PALETTES[(safeStart + idx) % BALLOON_PALETTES.length];
+          let shapeType = "balloon";
+          if (activeCategoryId === "colors" && EXACT_COLOR_PALETTES[itemText]) {
+            palette = EXACT_COLOR_PALETTES[itemText];
+          } else if (activeCategoryId === "shapes") {
+            shapeType = itemText.toLowerCase();
+          }
+
+          return {
+            modeType: "ordered-list",
+            shapeType,
+            isGiantSentence: false,
+            wordIndex: idx,
+            label: itemText,
+            speakText: itemText,
+            palette,
+            baseX,
+            x: baseX,
+            y: startY,
+            vy: 1.55 + (idx % 3) * 0.24,
+            rx: baseRx,
+            ry: baseRy,
+            nodPhase: idx * 1.0,
+            nodSpeed: 0.042,
+            swayAmp: 12 + (idx % 2) * 5,
+            scaleX: 1,
+            scaleY: 1,
+            popping: false,
+            popElapsed: 0,
+            popped: false
+          };
+        });
+
+        prewarmLedaWords(slice, false);
+      }
+
+      function spawnOrderedListCelebrationBalloon() {
+        isCelebrationStage = true;
+        orderedListCursor = activeOrderedListItems.length;
+        updateOrderedListProgressUi();
+
+        const recapLabel =
+          activeCategoryId === "days" ? "7 Days of the Week!" :
+          activeCategoryId === "months" ? "12 Months of the Year!" :
+          activeCategoryId === "shapes" ? "8 Amazing Shapes!" : "10 Bright Colors!";
+
+        const speakRecap =
+          activeCategoryId === "days" ? "Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday!" :
+          activeCategoryId === "months" ? "January through December! Great job!" :
+          activeCategoryId === "shapes" ? "Circle, square, triangle, star, heart, oval, rectangle, diamond!" :
+          "Red, blue, yellow, green, orange, purple, pink, brown, black, white!";
+
+        const giantRx = Math.min(155, Math.max(110, viewWidth * 0.30));
+        const giantRy = giantRx * 1.18;
+        const palette = activeCategoryId === "shapes" ? BALLOON_PALETTES[3] : activeCategoryId === "colors" ? BALLOON_PALETTES[1] : BALLOON_PALETTES[4];
+
+        const giant = {
+          modeType: "ordered-list-recap",
+          shapeType: activeCategoryId === "shapes" ? "star" : "balloon",
+          isGiantSentence: true,
+          wordIndex: -1,
+          label: recapLabel,
+          palette,
+          baseX: viewWidth * 0.5,
+          x: viewWidth * 0.5,
+          y: viewHeight + giantRy * 0.55,
+          vy: 1.38,
+          rx: giantRx,
+          ry: giantRy,
+          nodPhase: 0,
+          nodSpeed: 0.035,
+          swayAmp: 10,
+          scaleX: 1,
+          scaleY: 1,
+          popping: false,
+          popElapsed: 0,
+          popped: false,
+          spokenOnce: false
+        };
+
+        gameBalloons = [giant];
+        scheduleManagedTimeout(() => {
+          if (!giant.popped && !giant.spokenOnce && isGameCanvasActive) {
+            giant.spokenOnce = true;
+            speakWithLeda(speakRecap, { withGiggleAfter: true });
+          }
+        }, 420);
+      }
+
+      window.startSentenceCategory = function (catId) {
+        clearAllManagedTimers();
+        activeCategoryId = catId;
+        currentSentenceIdx = 0;
+
+        const cat = categories.find((c) => c.id === catId) || categories[0];
+
+        setScreenVisibility("introScreen", false);
+        setScreenVisibility("categoryMenuScreen", false);
+        setScreenVisibility("numbersSubmenuScreen", false);
+        setScreenVisibility("gameplayScreen", true, "flex");
+
+        updateTopHud("game", cat.name);
+        isGameCanvasActive = true;
+        resizeCanvas();
+
+        if (cat.mode === "ordered-list" && Array.isArray(cat.listItems) && cat.listItems.length > 0) {
+          activeMode = "ordered-list";
+          activeOrderedListItems = [...cat.listItems];
+          orderedListCursor = 0;
+          setScreenVisibility("sentenceControlsWrap", false);
+          setScreenVisibility("numberControlsWrap", true, "flex");
+          spawnOrderedListWave(0);
+        } else {
+          activeMode = "sentences";
+          setScreenVisibility("numberControlsWrap", false);
+          setScreenVisibility("sentenceControlsWrap", true, "flex");
+          launchCurrentSentenceRound();
+        }
+      };
+
+      // =========================================================================
+      // 9. NUMBERS & COUNTING GAMEPLAY (6 MODES — CONTINUOUS UPWARD FLIGHT)
+      // =========================================================================
+      function updateNumberProgressUi() {
+        const bar = document.getElementById("numberProgressBar");
+        if (!bar || !activeNumberSub) return;
+
+        if (activeMode === "count-objects") {
+          const label = currentObjectTargetCount === 1 ? "1 balloon" : `${currentObjectTargetCount} balloons`;
+          bar.innerHTML = `<span>Goal: <strong style="color:#0369A1;">${label}</strong></span> <span style="background:#D1FAE5;color:#065F46;padding:3px 10px;border-radius:9999px;">${objectsPoppedInRound} / ${currentObjectTargetCount}</span>`;
+        } else {
+          const total = numberSequenceItems.length;
+          const current = Math.min(numberSequenceCursor, total);
+          bar.innerHTML = `<span>${activeNumberSub.title}</span> <span style="background:#E0F2FE;color:#0369A1;padding:3px 10px;border-radius:9999px;">${current} / ${total}</span>`;
+        }
+      }
+
+      function spawnNumberSequenceWave(startIndex) {
+        const sub = activeNumberSub;
+        const total = numberSequenceItems.length;
+        const safeStart = startIndex >= total ? 0 : startIndex;
+        numberSequenceCursor = safeStart;
+        updateNumberProgressUi();
+
+        const slice = numberSequenceItems.slice(safeStart, safeStart + (sub.waveSize || 4));
+        const count = slice.length;
+        const baseRx = Math.min(68, Math.max(46, (viewWidth / (count + 1.2)) * 0.44));
+        const baseRy = baseRx * 1.22;
+
+        gameBalloons = slice.map((item, idx) => {
+          const colFrac = count === 1 ? 0.5 : (idx + 0.72) / (count + 0.44);
+          const baseX = Math.max(baseRx + 18, Math.min(viewWidth - baseRx - 18, viewWidth * colFrac));
+          const startY = viewHeight - 30 + idx * 78;
+          const palette = BALLOON_PALETTES[(safeStart + idx) % BALLOON_PALETTES.length];
+
+          return {
+            modeType: "number-sequence",
+            isGiantSentence: false,
+            wordIndex: idx,
+            label: item.display,
+            speakText: item.speak,
+            isFrench: item.isFrench,
+            palette,
+            baseX,
+            x: baseX,
+            y: startY,
+            vy: 1.55 + (idx % 3) * 0.24,
+            rx: baseRx,
+            ry: baseRy,
+            nodPhase: idx * 1.0,
+            nodSpeed: 0.042,
+            swayAmp: 12 + (idx % 2) * 5,
+            scaleX: 1,
+            scaleY: 1,
+            popping: false,
+            popElapsed: 0,
+            popped: false
+          };
+        });
+
+        prewarmLedaWords(slice.map((s) => s.speak), sub.mode === "french-20");
+      }
+
+      function spawnCountObjectsRound(countNum) {
+        const sub = activeNumberSub;
+        const safeCount = countNum > (sub?.maxObjects || 20) ? 1 : countNum;
+        currentObjectTargetCount = safeCount;
+        objectsPoppedInRound = 0;
+        isCelebrationStage = false;
+        updateNumberProgressUi();
+
+        const cols = safeCount === 1 ? 1 : safeCount <= 4 ? 2 : safeCount <= 9 ? 3 : 4;
+        const baseRx = Math.min(68, Math.max(34, (viewWidth / (cols + 0.9)) * 0.42));
+        const baseRy = baseRx * 1.2;
+
+        gameBalloons = [];
+        for (let i = 0; i < safeCount; i++) {
+          const r = Math.floor(i / cols);
+          const c = i % cols;
+          const itemsInRow = (r + 1) * cols > safeCount ? safeCount - r * cols : cols;
+          const colFrac = itemsInRow === 1 ? 0.5 : (c + 0.72) / (itemsInRow + 0.44);
+
+          const baseX = Math.max(baseRx + 16, Math.min(viewWidth - baseRx - 16, viewWidth * colFrac));
+          const startY = viewHeight - 30 + r * (baseRy * 2.1) + (c % 2) * 28;
+          const palette = BALLOON_PALETTES[(i + safeCount) % BALLOON_PALETTES.length];
+
+          gameBalloons.push({
+            modeType: "count-object",
+            isGiantSentence: false,
+            wordIndex: i,
+            label: String(i + 1),
+            palette,
+            baseX,
+            x: baseX,
+            y: startY,
+            vy: 1.50 + (i % 3) * 0.18,
+            rx: baseRx,
+            ry: baseRy,
+            nodPhase: i * 0.85,
+            nodSpeed: 0.042,
+            swayAmp: 10,
+            scaleX: 1,
+            scaleY: 1,
+            popping: false,
+            popElapsed: 0,
+            popped: false
+          });
+        }
+      }
+
+      function spawnCountObjectsCelebrationBalloon(countNum) {
+        isCelebrationStage = true;
+        const phrase = countNum === 1 ? "1 balloon" : `${countNum} balloons`;
+        const giantRx = Math.min(155, Math.max(110, viewWidth * 0.30));
+        const giantRy = giantRx * 1.18;
+        const palette = BALLOON_PALETTES[countNum % BALLOON_PALETTES.length];
+
+        const giant = {
+          modeType: "count-object-celebrate",
+          isGiantSentence: true,
+          wordIndex: -1,
+          label: phrase.toUpperCase(),
+          speakPhrase: phrase,
+          palette,
+          baseX: viewWidth * 0.5,
+          x: viewWidth * 0.5,
+          y: viewHeight + giantRy * 0.55,
+          vy: 1.38,
+          rx: giantRx,
+          ry: giantRy,
+          nodPhase: 0,
+          nodSpeed: 0.035,
+          swayAmp: 10,
+          scaleX: 1,
+          scaleY: 1,
+          popping: false,
+          popElapsed: 0,
+          popped: false,
+          spokenOnce: false
+        };
+
+        gameBalloons = [giant];
+        scheduleManagedTimeout(() => {
+          if (!giant.popped && !giant.spokenOnce && isGameCanvasActive) {
+            giant.spokenOnce = true;
+            speakWithLeda(phrase, { withGiggleAfter: true });
+          }
+        }, 420);
+      }
+
+      window.startNumberMode = function (subId) {
+        clearAllManagedTimers();
+        const sub = NUMBERS_SUBCATEGORIES.find((s) => s.id === subId) || NUMBERS_SUBCATEGORIES[0];
+        activeNumberSub = sub;
+        activeCategoryId = "numbers";
+
+        setScreenVisibility("introScreen", false);
+        setScreenVisibility("categoryMenuScreen", false);
+        setScreenVisibility("numbersSubmenuScreen", false);
+        setScreenVisibility("gameplayScreen", true, "flex");
+
+        setScreenVisibility("sentenceControlsWrap", false);
+        setScreenVisibility("numberControlsWrap", true, "flex");
+
+        updateTopHud("game", sub.shortTitle);
+        isGameCanvasActive = true;
+        resizeCanvas();
+
+        if (sub.mode === "sequence") {
+          activeMode = "number-sequence";
+          numberSequenceItems = [];
+          for (let n = sub.start; n <= sub.end; n += sub.step) {
+            numberSequenceItems.push({ display: String(n), speak: String(n), isFrench: false });
+          }
+          spawnNumberSequenceWave(0);
+        } else if (sub.mode === "french-20") {
+          activeMode = "french-20";
+          numberSequenceItems = FRENCH_NUMBERS_1_20.map((item) => ({
+            display: `${item.num}\n${item.fr}`,
+            speak: item.fr,
+            isFrench: true
+          }));
+          spawnNumberSequenceWave(0);
+        } else if (sub.mode === "count-objects") {
+          activeMode = "count-objects";
+          spawnCountObjectsRound(1);
+        }
+      };
+
+      // =========================================================================
+      // 10. BALLOON POP HANDLER & SHAPE-AWARE RENDERER
+      // =========================================================================
+      function handleBalloonPop(b) {
+        if (b.popping || b.popped) return;
+        b.popping = true;
+        b.popElapsed = 0;
+
+        unlockAudio();
+        sfx.playElasticStretch();
+
+        scheduleManagedTimeout(() => {
+          b.popped = true;
+          sfx.playDramaticBurstSound();
+          spawnBurstParticles(b.x, b.y, b.palette);
+
+          if (activeMode === "sentences") {
+            if (b.isGiantSentence) {
+              showFloatingReveal(b.x, b.y, b.label.toUpperCase(), b.palette.revealColor);
+              if (!b.spokenOnce) {
+                speakWithLeda(b.label, { withGiggleAfter: true });
+              } else {
+                sfx.playChildGiggleSound(0.08);
+              }
+              scheduleManagedTimeout(() => {
+                if (!isGameCanvasActive) return;
+                currentSentenceIdx += 1;
+                launchCurrentSentenceRound();
+              }, 1450);
+            } else {
+              revealedWordFlags[b.wordIndex] = true;
+              renderSentenceSlots();
+              showFloatingReveal(b.x, b.y, b.label.toUpperCase(), b.palette.revealColor);
+              speakWithLeda(b.label, { withGiggleAfter: "mini" });
+
+              const allPopped = gameBalloons.every((item) => item.popped || item.popping);
+              if (allPopped) {
+                const fullSentence = activeSentenceWords.join(" ");
+                scheduleManagedTimeout(() => {
+                  if (isGameCanvasActive && activeMode === "sentences") {
+                    spawnGiantSentenceBalloon(fullSentence);
+                  }
+                }, 720);
+              }
+            }
+          } else if (activeMode === "ordered-list") {
+            if (b.modeType === "ordered-list-recap") {
+              showFloatingReveal(b.x, b.y, b.label.toUpperCase(), b.palette.revealColor);
+              sfx.playChildGiggleSound(0.08);
+              scheduleManagedTimeout(() => {
+                if (isGameCanvasActive && activeMode === "ordered-list") {
+                  spawnOrderedListWave(0);
+                }
+              }, 1450);
+            } else {
+              orderedListCursor += 1;
+              updateOrderedListProgressUi();
+              showFloatingReveal(b.x, b.y, b.label.toUpperCase(), b.palette.revealColor);
+
+              const waveDone = gameBalloons.every((item) => item.popped || item.popping);
+              speakWithLeda(b.speakText, { withGiggleAfter: waveDone ? true : "mini" });
+
+              if (waveDone) {
+                if (orderedListCursor >= activeOrderedListItems.length) {
+                  scheduleManagedTimeout(() => {
+                    if (isGameCanvasActive && activeMode === "ordered-list") {
+                      spawnOrderedListCelebrationBalloon();
+                    }
+                  }, 820);
+                } else {
+                  scheduleManagedTimeout(() => {
+                    if (isGameCanvasActive && activeMode === "ordered-list") {
+                      spawnOrderedListWave(orderedListCursor);
+                    }
+                  }, 1050);
+                }
+              }
+            }
+          } else if (activeMode === "number-sequence" || activeMode === "french-20") {
+            numberSequenceCursor += 1;
+            updateNumberProgressUi();
+            const revealText = b.isFrench ? b.speakText.toUpperCase() : b.label;
+            showFloatingReveal(b.x, b.y, revealText, b.palette.revealColor);
+
+            const waveDone = gameBalloons.every((item) => item.popped || item.popping);
+            speakWithLeda(b.speakText, {
+              isFrench: Boolean(b.isFrench),
+              withGiggleAfter: waveDone ? true : "mini"
+            });
+
+            if (waveDone) {
+              scheduleManagedTimeout(() => {
+                if (isGameCanvasActive && (activeMode === "number-sequence" || activeMode === "french-20")) {
+                  spawnNumberSequenceWave(numberSequenceCursor);
+                }
+              }, 1050);
+            }
+          } else if (activeMode === "count-objects") {
+            if (b.modeType === "count-object-celebrate") {
+              showFloatingReveal(b.x, b.y, b.label, b.palette.revealColor);
+              if (!b.spokenOnce) {
+                speakWithLeda(b.speakPhrase, { withGiggleAfter: true });
+              } else {
+                sfx.playChildGiggleSound(0.08);
+              }
+              scheduleManagedTimeout(() => {
+                if (isGameCanvasActive && activeMode === "count-objects") {
+                  spawnCountObjectsRound(currentObjectTargetCount + 1);
+                }
+              }, 1450);
+            } else {
+              objectsPoppedInRound += 1;
+              updateNumberProgressUi();
+              showFloatingReveal(b.x, b.y, String(objectsPoppedInRound), b.palette.revealColor);
+              speakWithLeda(String(objectsPoppedInRound), { withGiggleAfter: "mini" });
+
+              if (objectsPoppedInRound >= currentObjectTargetCount) {
+                scheduleManagedTimeout(() => {
+                  if (isGameCanvasActive && activeMode === "count-objects") {
+                    spawnCountObjectsCelebrationBalloon(currentObjectTargetCount);
+                  }
+                }, 720);
+              }
+            }
+          }
+        }, 145);
+      }
+
+      function traceBalloonSilhouettePath(ctx, shapeType, rx, ry) {
+        ctx.beginPath();
+        switch (shapeType) {
+          case "circle": {
+            ctx.arc(0, 0, Math.min(rx, ry), 0, Math.PI * 2);
+            break;
+          }
+          case "oval": {
+            ctx.ellipse(0, 0, rx * 0.84, ry * 1.06, 0, 0, Math.PI * 2);
+            break;
+          }
+          case "square": {
+            const half = (Math.min(rx, ry) * 1.72) / 2;
+            const rad = 14;
+            ctx.moveTo(-half + rad, -half);
+            ctx.lineTo(half - rad, -half);
+            ctx.quadraticCurveTo(half, -half, half, -half + rad);
+            ctx.lineTo(half, half - rad);
+            ctx.quadraticCurveTo(half, half, half - rad, half);
+            ctx.lineTo(-half + rad, half);
+            ctx.quadraticCurveTo(-half, half, -half, half - rad);
+            ctx.lineTo(-half, -half + rad);
+            ctx.quadraticCurveTo(-half, -half, -half + rad, -half);
+            break;
+          }
+          case "rectangle": {
+            const hw = (rx * 2.18) / 2;
+            const hh = (ry * 1.24) / 2;
+            const rad = 14;
+            ctx.moveTo(-hw + rad, -hh);
+            ctx.lineTo(hw - rad, -hh);
+            ctx.quadraticCurveTo(hw, -hh, hw, -hh + rad);
+            ctx.lineTo(hw, hh - rad);
+            ctx.quadraticCurveTo(hw, hh, hw - rad, hh);
+            ctx.lineTo(-hw + rad, hh);
+            ctx.quadraticCurveTo(-hw, hh, -hw, hh - rad);
+            ctx.lineTo(-hw, -hh + rad);
+            ctx.quadraticCurveTo(-hw, -hh, -hw + rad, -hh);
+            break;
+          }
+          case "triangle": {
+            ctx.moveTo(0, -ry * 0.96);
+            ctx.lineTo(rx * 1.12, ry * 0.84);
+            ctx.lineTo(-rx * 1.12, ry * 0.84);
+            ctx.closePath();
+            break;
+          }
+          case "diamond": {
+            ctx.moveTo(0, -ry * 1.04);
+            ctx.lineTo(rx * 1.02, 0);
+            ctx.lineTo(0, ry * 1.04);
+            ctx.lineTo(-rx * 1.02, 0);
+            ctx.closePath();
+            break;
+          }
+          case "star": {
+            const outerR = Math.min(rx, ry) * 1.16;
+            const innerR = outerR * 0.48;
+            for (let i = 0; i < 10; i++) {
+              const r = i % 2 === 0 ? outerR : innerR;
+              const a = -Math.PI / 2 + (i * Math.PI) / 5;
+              if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+              else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+            }
+            ctx.closePath();
+            break;
+          }
+          case "heart": {
+            const s = Math.min(rx, ry) * 1.06;
+            ctx.moveTo(0, s * 0.94);
+            ctx.bezierCurveTo(-s * 1.25, s * 0.22, -s * 1.22, -s * 0.78, 0, -s * 0.34);
+            ctx.bezierCurveTo(s * 1.22, -s * 0.78, s * 1.25, s * 0.22, 0, s * 0.94);
+            ctx.closePath();
+            break;
+          }
+          default: {
+            ctx.moveTo(0, -ry);
+            ctx.bezierCurveTo(rx * 1.06, -ry, rx * 1.12, ry * 0.28, 0, ry);
+            ctx.bezierCurveTo(-rx * 1.12, ry * 0.28, -rx * 1.06, -ry, 0, -ry);
+            break;
+          }
+        }
+      }
+
+      function getShapeKnotOffsetY(shapeType, rx, ry) {
+        const minR = Math.min(rx, ry);
+        switch (shapeType) {
+          case "circle":    return minR;
+          case "oval":      return ry * 1.06;
+          case "square":    return minR * 0.86;
+          case "rectangle": return ry * 0.62;
+          case "triangle":  return ry * 0.84;
+          case "diamond":   return ry * 1.04;
+          case "star":      return minR * 0.95;
+          case "heart":     return minR * 0.96;
+          default:          return ry;
+        }
+      }
+
+      function drawGameplayBalloon(b) {
+        if (!ctx) return;
+        const shapeType = b.shapeType || "balloon";
+        const knotY = getShapeKnotOffsetY(shapeType, b.rx, b.ry);
+
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.scale(b.scaleX, b.scaleY);
+
+        // String
+        ctx.beginPath();
+        ctx.moveTo(0, knotY + 7);
+        const sway = Math.sin(b.nodPhase * 1.3) * 11;
+        ctx.quadraticCurveTo(sway, knotY + 34, -sway * 0.6, knotY + 62);
+        ctx.strokeStyle = b.palette.string;
+        ctx.lineWidth = b.isGiantSentence ? 2.8 : 2;
+        ctx.lineCap = "round";
+        ctx.stroke();
+
+        // Balloon body
+        ctx.save();
+        ctx.shadowColor = "rgba(15, 23, 42, 0.16)";
+        ctx.shadowBlur = b.isGiantSentence ? 24 : 14;
+        ctx.shadowOffsetY = 8;
+
+        const grad = ctx.createRadialGradient(-b.rx * 0.34, -b.ry * 0.36, b.rx * 0.08, 0, 0, Math.max(b.rx, b.ry) * 1.18);
+        grad.addColorStop(0, b.palette.shine);
+        grad.addColorStop(0.24, b.palette.bright);
+        grad.addColorStop(0.72, b.palette.mid);
+        grad.addColorStop(1, b.palette.shade);
+
+        traceBalloonSilhouettePath(ctx, shapeType, b.rx, b.ry);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.restore();
+
+        if (b.palette.name === "White") {
+          traceBalloonSilhouettePath(ctx, shapeType, b.rx, b.ry);
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Studio specular reflection
+        ctx.save();
+        ctx.translate(-b.rx * 0.30, -b.ry * 0.34);
+        ctx.rotate(-0.52);
+        const shineGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, b.rx * 0.34);
+        shineGrad.addColorStop(0, "rgba(255, 255, 255, 0.90)");
+        shineGrad.addColorStop(0.6, "rgba(255, 255, 255, 0.30)");
+        shineGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+        ctx.beginPath();
+        ctx.ellipse(0, 0, b.rx * 0.28, b.ry * 0.14, 0, 0, Math.PI * 2);
+        ctx.fillStyle = shineGrad;
+        ctx.fill();
+        ctx.restore();
+
+        // Knot
+        ctx.beginPath();
+        ctx.moveTo(-5, knotY - 1);
+        ctx.lineTo(5, knotY - 1);
+        ctx.lineTo(8, knotY + 8);
+        ctx.lineTo(-8, knotY + 8);
+        ctx.closePath();
+        ctx.fillStyle = b.palette.knot;
+        ctx.fill();
+
+        // Text label
+        ctx.fillStyle = b.palette.textColor || "#FFFFFF";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        if (b.palette.textColor !== "#1E293B") {
+          ctx.shadowColor = "rgba(15, 23, 42, 0.38)";
+          ctx.shadowBlur = 6;
+          ctx.shadowOffsetY = 2;
+        }
+
+        if (b.isGiantSentence) {
+          const fontSize = Math.max(17, Math.min(28, Math.floor(b.rx * 0.22)));
+          ctx.font = `800 ${fontSize}px ui-rounded, -apple-system, sans-serif`;
+          const words = b.label.split(/\s+/);
+          if (words.length <= 2) {
+            ctx.fillText(b.label, 0, -4, b.rx * 1.78);
+          } else {
+            const mid = Math.ceil(words.length / 2);
+            ctx.fillText(words.slice(0, mid).join(" "), 0, -fontSize * 0.62, b.rx * 1.75);
+            ctx.fillText(words.slice(mid).join(" "), 0, fontSize * 0.56, b.rx * 1.75);
+          }
+        } else if (b.label.includes("\n")) {
+          const [topLine, botLine] = b.label.split("\n");
+          const numSize = Math.max(18, Math.min(28, Math.floor(b.rx * 0.42)));
+          const subSize = Math.max(12, Math.min(18, Math.floor(b.rx * 0.25)));
+          ctx.font = `800 ${numSize}px ui-rounded, -apple-system, sans-serif`;
+          ctx.fillText(topLine, 0, -numSize * 0.45, b.rx * 1.6);
+          ctx.font = `700 ${subSize}px ui-rounded, -apple-system, sans-serif`;
+          ctx.fillText(botLine, 0, subSize * 0.72, b.rx * 1.65);
+        } else {
+          const isNum = /^\d+$/.test(b.label);
+          const yOff = shapeType === "triangle" ? b.ry * 0.18 : 0;
+          const fontSize = isNum
+            ? Math.max(20, Math.min(34, Math.floor(b.rx * 0.52)))
+            : Math.max(13, Math.min(25, Math.floor(b.rx * 0.34)));
+          ctx.font = `800 ${fontSize}px ui-rounded, -apple-system, sans-serif`;
+          ctx.fillText(b.label, 0, yOff, b.rx * 1.56);
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 11. ANIMATION LOOP (CONTINUOUS BOTTOM-TO-TOP UPWARD FLIGHT + SEAMLESS WRAP)
+      // =========================================================================
+      let lastFrame = performance.now();
+      function renderLoop(now) {
+        if (ctx) {
+          const dt = Math.min(40, now - lastFrame);
+          lastFrame = now;
+          const step = dt / 16.67;
+          const topWrapLimitY = getTopWrapLimitY();
+
+          ctx.clearRect(0, 0, viewWidth, viewHeight);
+
+          if (isGameCanvasActive) {
+            for (let i = 0; i < gameBalloons.length; i++) {
+              const b = gameBalloons[i];
+              if (b.popped) continue;
+
+              b.baseX = Math.max(b.rx + 16, Math.min(viewWidth - b.rx - 16, b.baseX));
+
+              if (b.popping) {
+                b.popElapsed += dt;
+                const t = Math.min(1, b.popElapsed / 175);
+                b.scaleX = 1 + 0.30 * Math.sin(t * Math.PI * 0.8);
+                b.scaleY = 1 - 0.16 * Math.sin(t * Math.PI) + 0.22 * t;
+              } else {
+                // Continuous bottom-to-top upward flight with gentle side-to-side sway
+                b.nodPhase += (b.nodSpeed || 0.04) * step;
+                b.y -= (b.vy || 1.6) * step;
+                b.x = b.baseX + Math.sin(b.nodPhase) * (b.swayAmp || 12);
+
+                // Seamlessly wrap back to below the bottom edge if un-popped at the top HUD
+                if (b.y + b.ry < topWrapLimitY) {
+                  b.y = viewHeight + b.ry + 24;
+                }
+              }
+
+              drawGameplayBalloon(b);
+            }
+          }
+
+          for (let i = fxParticles.length - 1; i >= 0; i--) {
+            const p = fxParticles[i];
+            if (p.type === "ring") {
+              p.r += (p.maxR - p.r) * 0.22 * step;
+              p.alpha -= 0.055 * step;
+              if (p.alpha <= 0) {
+                fxParticles.splice(i, 1);
+                continue;
+              }
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+              ctx.strokeStyle = p.color;
+              ctx.globalAlpha = Math.max(0, p.alpha);
+              ctx.lineWidth = 4;
+              ctx.stroke();
+              ctx.restore();
+            } else {
+              p.life += step;
+              if (p.life >= p.maxLife) {
+                fxParticles.splice(i, 1);
+                continue;
+              }
+              p.vy += 0.24 * step;
+              p.x += p.vx * step;
+              p.y += p.vy * step;
+              p.rot += p.vRot * step;
+              const alpha = Math.max(0, 1 - p.life / p.maxLife);
+
+              ctx.save();
+              ctx.translate(p.x, p.y);
+              ctx.rotate(p.rot);
+              ctx.globalAlpha = alpha;
+              ctx.fillStyle = p.color;
+              if (p.type === "shred") {
+                ctx.beginPath();
+                ctx.moveTo(-p.size * 0.6, -p.size * 0.4);
+                ctx.lineTo(p.size * 0.7, -p.size * 0.2);
+                ctx.lineTo(p.size * 0.2, p.size * 0.7);
+                ctx.closePath();
+                ctx.fill();
+              } else {
+                ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+              }
+              ctx.restore();
+            }
+          }
+        }
+        requestAnimationFrame(renderLoop);
+      }
+
+      // =========================================================================
+      // 12. DOCUMENT HIT TESTING (NEVER BLOCKS TOP HUD OR MENU BUTTONS)
+      // =========================================================================
+      document.addEventListener("pointerdown", (e) => {
+        if (!isGameCanvasActive) return;
+        const target = e.target;
+        if (target && typeof target.closest === "function") {
+          if (
+            target.closest("#globalTopHud") ||
+            target.closest("#adminModal") ||
+            target.closest("#gameplayHudPanel") ||
+            target.closest("button")
+          ) {
+            return;
+          }
+        }
+        const px = e.clientX;
+        const py = e.clientY;
+        for (let i = gameBalloons.length - 1; i >= 0; i--) {
+          const b = gameBalloons[i];
+          if (b.popped || b.popping) continue;
+          const dx = (px - b.x) / (b.rx * 1.18);
+          const dy = (py - b.y) / (b.ry * 1.18);
+          if (dx * dx + dy * dy <= 1.0) {
+            handleBalloonPop(b);
+            break;
+          }
+        }
+      });
+
+      // =========================================================================
+      // 13. PARENT ADMIN MODAL & CONTROLS
+      // =========================================================================
+      function populateAdminDropdown() {
+        const sel = document.getElementById("targetCategorySelect");
+        if (!sel) return;
+        sel.innerHTML = "";
+        categories
+          .filter((c) => !c.isNumbersHub && c.mode !== "ordered-list")
+          .forEach((cat) => {
+            const opt = document.createElement("option");
+            opt.value = cat.id;
+            opt.textContent = cat.name;
+            sel.appendChild(opt);
+          });
+      }
+
+      window.openAdminModal = function (e) {
+        if (e) {
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          if (typeof e.stopPropagation === "function") e.stopPropagation();
+        }
+        unlockAudio();
+        const keyInput = document.getElementById("adminApiKeyInput");
+        if (keyInput) keyInput.value = getActiveApiKey();
+        populateAdminDropdown();
+        refreshVoiceStatusUi();
+        setScreenVisibility("adminModal", true, "flex");
+      };
+
+      window.closeAdminModal = function (e) {
+        if (e) {
+          if (typeof e.preventDefault === "function") e.preventDefault();
+          if (typeof e.stopPropagation === "function") e.stopPropagation();
+        }
+        setScreenVisibility("adminModal", false);
+      };
+
+      function showAdminFeedback(msg) {
+        const el = document.getElementById("adminActionFeedback");
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove("hidden");
+        scheduleManagedTimeout(() => el.classList.add("hidden"), 3000);
+      }
+
+      // =========================================================================
+      // 14. SAFE BOOT INITIALIZATION
+      // =========================================================================
+      try {
+        loadCategories();
+        resizeCanvas();
+        renderCategoryGrid();
+        renderNumbersSubgrid();
+        refreshVoiceStatusUi();
+
+        window.addEventListener("resize", resizeCanvas);
+        window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 120));
+
+        const soundTestBtn = document.getElementById("soundTestBtn");
+        if (soundTestBtn) {
+          soundTestBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            unlockAudio();
+            sfx.playDramaticBurstSound();
+            sfx.playChildGiggleSound(0.14);
+            scheduleManagedTimeout(() => {
+              speakWithLeda("Hi! Let's pop balloons together!", { withGiggleAfter: true });
+            }, 680);
+          });
+        }
+
+        const nextSentenceBtn = document.getElementById("nextSentenceBtn");
+        if (nextSentenceBtn) {
+          nextSentenceBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            unlockAudio();
+            currentSentenceIdx += 1;
+            launchCurrentSentenceRound();
+          });
+        }
+
+        const restartNumberModeBtn = document.getElementById("restartNumberModeBtn");
+        if (restartNumberModeBtn) {
+          restartNumberModeBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            unlockAudio();
+            if (activeMode === "ordered-list") {
+              spawnOrderedListWave(0);
+            } else if (activeNumberSub) {
+              window.startNumberMode(activeNumberSub.id);
+            }
+          });
+        }
+
+        document.querySelectorAll(".word-filter-btn").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            activeWordFilter = btn.getAttribute("data-word-filter") || "all";
+            document.querySelectorAll(".word-filter-btn").forEach((b) => {
+              b.classList.toggle("pill-btn-primary", b === btn);
+            });
+            currentSentenceIdx = 0;
+            launchCurrentSentenceRound();
+          });
+        });
+
+        const adminSaveKeyBtn = document.getElementById("adminSaveKeyBtn");
+        if (adminSaveKeyBtn) {
+          adminSaveKeyBtn.addEventListener("click", () => {
+            const val = (document.getElementById("adminApiKeyInput")?.value || "").trim();
+            const msgEl = document.getElementById("adminKeyMsg");
+            try {
+              if (val) localStorage.setItem(STORAGE_API_KEY, val);
+              else localStorage.removeItem(STORAGE_API_KEY);
+            } catch (_) {}
+            audioBufferCache.clear();
+            refreshVoiceStatusUi();
+            if (msgEl) {
+              msgEl.innerHTML = val
+                ? "Testing <strong>Leda’s</strong> Gemini voice right now..."
+                : "API key cleared. Using warm browser fallback voice.";
+            }
+            speakWithLeda("Hi! I am Leda! Let's build sentences together!", {
+              withGiggleAfter: true,
+              onDiagnostic: (ok, detail) => {
+                if (!msgEl) return;
+                msgEl.innerHTML = ok
+                  ? `<span style="color:#047857;font-weight:800;">Success!</span> ${detail}`
+                  : `<span style="color:#B45309;font-weight:800;">Notice:</span> ${detail} (Using fallback voice).`;
+              }
+            });
+          });
+        }
+
+        const adminClearKeyBtn = document.getElementById("adminClearKeyBtn");
+        if (adminClearKeyBtn) {
+          adminClearKeyBtn.addEventListener("click", () => {
+            const input = document.getElementById("adminApiKeyInput");
+            if (input) input.value = "";
+            try { localStorage.removeItem(STORAGE_API_KEY); } catch (_) {}
+            audioBufferCache.clear();
+            refreshVoiceStatusUi();
+          });
+        }
+
+        const createCategoryBtn = document.getElementById("createCategoryBtn");
+        if (createCategoryBtn) {
+          createCategoryBtn.addEventListener("click", () => {
+            const nameVal = (document.getElementById("newCategoryNameInput")?.value || "").trim();
+            const colorIdx = parseInt(document.getElementById("newCategoryColorSelect")?.value || "0", 10);
+            const firstSentence = (document.getElementById("newCategorySentenceInput")?.value || "").trim() || "Big red car";
+            if (!nameVal) return;
+
+            categories.push({
+              id: `custom_${Date.now()}`,
+              name: nameVal,
+              colorIdx,
+              sentences: [firstSentence]
+            });
+            saveCategories();
+            renderCategoryGrid();
+            populateAdminDropdown();
+
+            document.getElementById("newCategoryNameInput").value = "";
+            document.getElementById("newCategorySentenceInput").value = "";
+            showAdminFeedback(`Added "${nameVal}" to Menu!`);
+          });
+        }
+
+        const addSentenceBtn = document.getElementById("addSentenceBtn");
+        if (addSentenceBtn) {
+          addSentenceBtn.addEventListener("click", () => {
+            const targetId = document.getElementById("targetCategorySelect")?.value;
+            const sentenceVal = (document.getElementById("addSentenceInput")?.value || "").trim();
+            if (!targetId || !sentenceVal) return;
+
+            const cat = categories.find((c) => c.id === targetId);
+            if (cat) {
+              cat.sentences.push(sentenceVal);
+              saveCategories();
+              document.getElementById("addSentenceInput").value = "";
+              showAdminFeedback(`Added "${sentenceVal}" to ${cat.name}!`);
+            }
+          });
+        }
+
+        requestAnimationFrame(renderLoop);
+      } catch (err) {
+        console.error("Boot error:", err);
+      }
+    })();
+  </script>
+</body>
+</html>
